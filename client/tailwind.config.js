@@ -5,16 +5,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        violetDeep: '#35204F',
-        violetPrimary: '#7543A6',
-        lavenderSoft: '#EEE5F8',
-        lightBg: '#FBF9FE',
-        darkBg: '#17111F',
-        darkCard: '#241B30',
-        goldAccent: '#D6B36A',
-        textLightPrimary: '#292134',
-        textLightSecondary: '#655A70',
-        textDarkSecondary: '#D0C6DA',
+        violetDeep: 'var(--primary-dark)',
+        violetPrimary: 'var(--primary)',
+        lavenderSoft: 'var(--primary-soft)',
+        lightBg: 'var(--bg)',
+        darkBg: 'var(--bg)',
+        darkCard: 'var(--surface)',
+        goldAccent: 'var(--accent)',
+        textLightPrimary: 'var(--text)',
+        textLightSecondary: 'var(--muted)',
+        textDarkSecondary: 'var(--muted)',
       },
       fontFamily: {
         sans: ['"Inter"', 'system-ui', 'sans-serif'],
