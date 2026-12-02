@@ -277,7 +277,7 @@ export default function LandingPage() {
       {/* MEMBERSHIP PLAN */}
       <section id="membership" className="py-14">
         <div className="max-w-3xl mx-auto px-4 sm:px-6">
-          <div className="card-elegant p-8 sm:p-10 bg-violetDeep text-white border-none">
+          <div className="rounded-2xl shadow-sm p-8 sm:p-10 bg-violetDeep text-white">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-goldAccent">

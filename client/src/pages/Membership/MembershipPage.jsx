@@ -82,7 +82,7 @@ export default function MembershipPage() {
         )}
 
         {/* Single Clean Membership Plan */}
-        <div className="card-elegant p-7 sm:p-8 bg-violetDeep text-white border-none space-y-5">
+        <div className="rounded-2xl shadow-sm p-7 sm:p-8 bg-violetDeep text-white space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-goldAccent">
