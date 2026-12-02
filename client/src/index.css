@@ -25,7 +25,7 @@
   --primary-light: #ad415e;
   --primary-soft: #f7e6ea;
   --on-primary: #ffffff;
-  --accent: #b8860b;
+  --accent: #9a6f06;
   --accent-soft: #faf0d7;
   --on-accent: #ffffff;
   --bg: #fbf7f8;
@@ -117,7 +117,7 @@
 
 [data-palette='slate'] {
   --primary: #e3b85f;
-  --primary-dark: #c99b3b;
+  --primary-dark: #1c212b;
   --primary-light: #edd08c;
   --primary-soft: #2e2920;
   --on-primary: #12151b;
