@@ -2,39 +2,203 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+[data-palette='lavender'] {
+  --primary: #7543a6;
+  --primary-dark: #35204f;
+  --primary-light: #9466c4;
+  --primary-soft: #eee5f8;
+  --on-primary: #ffffff;
+  --accent: #d6b36a;
+  --accent-soft: #f9f1df;
+  --on-accent: #292134;
+  --bg: #fbf9fe;
+  --surface: #ffffff;
+  --border: #e5d8f4;
+  --text: #292134;
+  --muted: #655a70;
+}
+
+[data-palette='gold'] {
+  --primary: #8c2b45;
+  --primary-dark: #5e1a2c;
+  --primary-light: #ad415e;
+  --primary-soft: #f7e6ea;
+  --on-primary: #ffffff;
+  --accent: #b8860b;
+  --accent-soft: #faf0d7;
+  --on-accent: #ffffff;
+  --bg: #fbf7f8;
+  --surface: #ffffff;
+  --border: #ead7dc;
+  --text: #2d181e;
+  --muted: #694b53;
+}
+
+[data-palette='navy'] {
+  --primary: #1f3a5f;
+  --primary-dark: #13253e;
+  --primary-light: #31568a;
+  --primary-soft: #e3ebf6;
+  --on-primary: #ffffff;
+  --accent: #c9a227;
+  --accent-soft: #faf3db;
+  --on-accent: #13253e;
+  --bg: #f3f6fb;
+  --surface: #ffffff;
+  --border: #d5dfee;
+  --text: #162235;
+  --muted: #4f5f78;
+}
+
+[data-palette='rose'] {
+  --primary: #8e3b5a;
+  --primary-dark: #61243b;
+  --primary-light: #ad5174;
+  --primary-soft: #f8e7ed;
+  --on-primary: #ffffff;
+  --accent: #c08a3e;
+  --accent-soft: #faf1e2;
+  --on-accent: #2c161e;
+  --bg: #fdf6f7;
+  --surface: #ffffff;
+  --border: #eed8df;
+  --text: #2d1820;
+  --muted: #6d4d58;
+}
+
+[data-palette='sage'] {
+  --primary: #4a6b4f;
+  --primary-dark: #2f4733;
+  --primary-light: #64896a;
+  --primary-soft: #e7efe8;
+  --on-primary: #ffffff;
+  --accent: #b7c9a8;
+  --accent-soft: #eef3ea;
+  --on-accent: #1d2b1f;
+  --bg: #f7f8f4;
+  --surface: #ffffff;
+  --border: #dce4d8;
+  --text: #1f2b21;
+  --muted: #526354;
+}
+
+[data-palette='ocean'] {
+  --primary: #17607a;
+  --primary-dark: #0e3f52;
+  --primary-light: #267d9c;
+  --primary-soft: #e0f0f5;
+  --on-primary: #ffffff;
+  --accent: #d4a24c;
+  --accent-soft: #fbf3e3;
+  --on-accent: #102a35;
+  --bg: #f5fafb;
+  --surface: #ffffff;
+  --border: #d3e6ec;
+  --text: #102a35;
+  --muted: #496672;
+}
+
+[data-palette='sunset'] {
+  --primary: #a6432e;
+  --primary-dark: #752b1b;
+  --primary-light: #c45942;
+  --primary-soft: #fbe8e3;
+  --on-primary: #ffffff;
+  --accent: #e0a458;
+  --accent-soft: #fcf2e4;
+  --on-accent: #2e1812;
+  --bg: #fdf7f4;
+  --surface: #ffffff;
+  --border: #f0dcd5;
+  --text: #2e1812;
+  --muted: #6e4f46;
+}
+
+[data-palette='slate'] {
+  --primary: #e3b85f;
+  --primary-dark: #c99b3b;
+  --primary-light: #edd08c;
+  --primary-soft: #2e2920;
+  --on-primary: #12151b;
+  --accent: #7fc8bc;
+  --accent-soft: #1d2d2b;
+  --on-accent: #12151b;
+  --bg: #12151b;
+  --surface: #1c212b;
+  --border: #2c3342;
+  --text: #f5f7fa;
+  --muted: #b6c0d1;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     font-size: 16px;
   }
   body {
-    @apply font-sans bg-lightBg text-textLightPrimary dark:bg-darkBg dark:text-white overflow-x-hidden transition-colors duration-200;
+    @apply font-sans overflow-x-hidden;
+    background-color: var(--bg);
+    color: var(--text);
+    transition: background-color 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+      color 0.45s cubic-bezier(0.4, 0, 0.2, 1);
   }
   h1, h2, h3, h4 {
     @apply font-heading;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
 .card-elegant {
-  @apply bg-white dark:bg-darkCard rounded-2xl border border-lavenderSoft dark:border-white/10 shadow-sm transition-colors duration-200;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  @apply rounded-2xl shadow-sm;
+  transition: background-color 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.45s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-violetPrimary text-white font-semibold text-[15px] hover:bg-violetDeep transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+  background-color: var(--primary);
+  color: var(--on-primary);
+  @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold text-[15px] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--primary-dark);
 }
 
 .btn-gold {
-  @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-goldAccent text-violetDeep font-semibold text-[15px] hover:brightness-105 transition-all duration-200 disabled:opacity-50;
+  background-color: var(--accent);
+  color: var(--on-accent);
+  @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold text-[15px] hover:brightness-105 transition-all duration-200 disabled:opacity-50;
 }
 
 .btn-outline {
-  @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-violetPrimary/30 dark:border-white/20 text-violetDeep dark:text-white font-medium text-[15px] hover:bg-lavenderSoft/60 dark:hover:bg-white/10 transition-all duration-200;
+  border: 1px solid var(--border);
+  color: var(--text);
+  @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-medium text-[15px] transition-all duration-200;
+}
+.btn-outline:hover:not(:disabled) {
+  background-color: var(--primary-soft);
 }
 
 .input-field {
-  @apply w-full px-4 py-3 rounded-xl border border-violetDeep/20 dark:border-white/20 bg-white dark:bg-[#1C1427] text-textLightPrimary dark:text-white placeholder:text-textLightSecondary/70 dark:placeholder:text-textDarkSecondary/60 focus:outline-none focus:ring-2 focus:ring-violetPrimary/40 focus:border-violetPrimary transition-all text-[15px];
+  background-color: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  @apply w-full px-4 py-3 rounded-xl focus:outline-none focus:ring-2 transition-all text-[15px];
+}
+.input-field:focus {
+  border-color: var(--primary);
 }
 
 .label-text {
-  @apply block text-[14px] font-medium text-textLightPrimary dark:text-textDarkSecondary mb-1.5;
+  color: var(--text);
+  @apply block text-[14px] font-medium mb-1.5;
 }

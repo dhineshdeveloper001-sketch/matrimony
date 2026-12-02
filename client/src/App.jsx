@@ -4,6 +4,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import MoodPaletteSwitcher from './components/MoodPaletteSwitcher';
 
 import LandingPage from './pages/Home/LandingPage';
 
@@ -92,6 +93,7 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
+          <MoodPaletteSwitcher />
         </BrowserRouter>
       </AuthProvider>
     </ThemeProvider>

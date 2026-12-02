@@ -11,6 +11,23 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('sacredvows-theme');
+          if (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            saved = 'slate';
+          }
+          var palette = saved || 'lavender';
+          document.documentElement.setAttribute('data-palette', palette);
+          if (palette === 'slate') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
   </head>
   <body class="bg-[#FBF9FE] text-[#292134] dark:bg-[#17111F] dark:text-white antialiased transition-colors duration-200 selection:bg-[#7543A6]/20">
