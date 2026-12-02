@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, CreditCard, QrCode, Upload } from 'lucide-react';
+import { CheckCircle2, Smartphone, QrCode, Upload } from 'lucide-react';
 import MemberLayout from '../../layouts/MemberLayout';
 import api from '../../services/api';
-import { useAuth } from '../../contexts/AuthContext';
+
+const UPI_ID = 'chiranjeevi042001@oksbi';
+const PAYEE_NAME = 'CHIRANJEEVI M';
+const AMOUNT_INR = 1000;
 
 export default function MembershipPage() {
-  const { user, refreshUser } = useAuth();
   const [data, setData] = useState(null);
+  const [showPayment, setShowPayment] = useState(false);
   const [utr, setUtr] = useState('');
   const [receipt, setReceipt] = useState(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const load = () => {
     api.get('/membership').then((res) => setData(res.data.data)).catch(() => {});
@@ -21,54 +24,22 @@ export default function MembershipPage() {
     load();
   }, []);
 
-  const handleSubscribe = async (isRenewal = false) => {
-    setError('');
-    setMessage('');
-    setLoading(true);
-    try {
-      const endpoint = isRenewal ? '/membership/renew' : '/membership/create-order';
-      const res = await api.post(endpoint);
-      const order = res.data.data;
+  const upiId = data?.manualUpiDetails?.upiId && !data.manualUpiDetails.upiId.includes('gracefellowship')
+    ? data.manualUpiDetails.upiId
+    : UPI_ID;
+  const payeeName = data?.manualUpiDetails?.beneficiaryName && !data.manualUpiDetails.beneficiaryName.includes('Grace Christian Fellowship')
+    ? data.manualUpiDetails.beneficiaryName
+    : PAYEE_NAME;
 
-      if (order.isTestSandbox || !window.Razorpay) {
-        await api.post('/membership/verify-payment', {
-          razorpay_order_id: order.gatewayOrderId,
-          razorpay_payment_id: `pay_test_${Date.now()}`,
-          razorpay_signature: 'sandbox_test_signature',
-        });
-        setMessage('Payment verified! Your membership status has been updated.');
-        await refreshUser();
-        load();
-        return;
-      }
-
-      const rzp = new window.Razorpay({
-        key: order.razorpayKeyId,
-        amount: order.amountPaise,
-        currency: order.currency,
-        name: order.beneficiaryName,
-        description: 'Christian Matrimony Annual Plan',
-        order_id: order.gatewayOrderId,
-        prefill: { name: user?.fullName, email: user?.email, contact: user?.phone },
-        handler: async (response) => {
-          await api.post('/membership/verify-payment', response);
-          setMessage('Payment verified successfully!');
-          await refreshUser();
-          load();
-        },
-      });
-      rzp.open();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Payment initiation failed.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const gpayDeepLink = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
+    payeeName
+  )}&am=${AMOUNT_INR}&cu=INR&tn=${encodeURIComponent('Christian Matrimony Annual Plan')}`;
 
   const handleManualUpi = async (e) => {
     e.preventDefault();
     setError('');
     setMessage('');
+    setSubmitting(true);
     const fd = new FormData();
     fd.append('utrReference', utr);
     if (receipt) fd.append('receipt', receipt);
@@ -79,7 +50,9 @@ export default function MembershipPage() {
       setReceipt(null);
       load();
     } catch (err) {
-      setError(err.response?.data?.message || 'Manual UPI submission failed.');
+      setError(err.response?.data?.message || 'Payment submission failed.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -116,7 +89,8 @@ export default function MembershipPage() {
                 Christian Matrimony Annual Plan
               </p>
               <h2 className="font-heading text-[32px] font-bold mt-1">
-                &#8377;1,000 <span className="text-base font-normal text-white/80">/ year</span>
+                &#8377;{AMOUNT_INR.toLocaleString('en-IN')}{' '}
+                <span className="text-base font-normal text-white/80">/ year</span>
               </h2>
             </div>
             <div className="text-left sm:text-right">
@@ -148,51 +122,70 @@ export default function MembershipPage() {
           </ul>
 
           <button
-            onClick={() => handleSubscribe(current?.status === 'ACTIVE')}
-            disabled={loading}
+            type="button"
+            onClick={() => setShowPayment(true)}
             className="btn-gold px-7 py-3.5"
           >
-            <CreditCard className="w-4 h-4" />
-            {loading ? 'Processing...' : current?.status === 'ACTIVE' ? 'Renew Early' : 'Subscribe Now'}
+            <QrCode className="w-4 h-4" />
+            {current?.status === 'ACTIVE' ? 'Renew Early' : 'Subscribe Now'}
           </button>
         </div>
 
-        {/* Optional Manual UPI Mode */}
-        {data?.manualUpiDetails && (
-          <div className="card-elegant p-6 grid sm:grid-cols-2 gap-6 items-center">
-            <div className="space-y-2">
-              <p className="text-[14px] font-semibold text-violetPrimary dark:text-goldAccent flex items-center gap-1.5">
-                <QrCode className="w-4 h-4" /> Or Pay via Church UPI QR
+        {/* QR & Direct GPay Payment Section (opens on Subscribe Now) */}
+        {showPayment && (
+          <div className="card-elegant p-6 sm:p-7 grid sm:grid-cols-2 gap-6 items-center">
+            <div className="space-y-3 text-center sm:text-left">
+              <p className="text-[14px] font-semibold text-violetPrimary dark:text-goldAccent flex items-center justify-center sm:justify-start gap-1.5">
+                <QrCode className="w-4 h-4" /> Scan QR or Pay with GPay
               </p>
-              <p className="text-[15px] font-semibold text-violetDeep dark:text-white">
-                {data.manualUpiDetails.beneficiaryName}
-              </p>
+              <p className="text-[16px] font-bold text-violetDeep dark:text-white">{payeeName}</p>
               <p className="text-[14px] text-textLightSecondary dark:text-textDarkSecondary">
-                UPI ID: <strong>{data.manualUpiDetails.upiId}</strong>
+                UPI ID: <strong>{upiId}</strong> &bull; Amount: <strong>&#8377;{AMOUNT_INR}</strong>
               </p>
               <img
-                src={data.manualUpiDetails.qrDataUrl}
-                alt="Church UPI QR"
-                className="w-36 h-36 rounded-xl border border-lavenderSoft p-1 bg-white"
+                src="/images/upi-qr.jpg"
+                alt="GPay UPI QR Code"
+                className="w-52 mx-auto sm:mx-0 rounded-2xl border border-lavenderSoft dark:border-white/15 shadow-sm"
               />
+              <a
+                href={gpayDeepLink}
+                className="btn-primary w-full sm:w-auto inline-flex items-center justify-center gap-2"
+              >
+                <Smartphone className="w-4 h-4" /> Pay &#8377;{AMOUNT_INR} directly with GPay / UPI
+              </a>
             </div>
 
-            <form onSubmit={handleManualUpi} className="space-y-3">
-              <label className="label-text">UTR / Transaction Reference</label>
-              <input
-                required
-                className="input-field"
-                placeholder="Enter 12-digit UTR number"
-                value={utr}
-                onChange={(e) => setUtr(e.target.value)}
-              />
-              <label className="block p-3 rounded-xl border border-dashed border-violetPrimary/30 dark:border-white/20 text-[14px] text-center cursor-pointer">
+            <form onSubmit={handleManualUpi} className="space-y-4">
+              <div>
+                <h3 className="font-heading text-[18px] font-bold text-violetDeep dark:text-white">
+                  Confirm Your Payment
+                </h3>
+                <p className="text-[14px] text-textLightSecondary dark:text-textDarkSecondary mt-1">
+                  After paying &#8377;{AMOUNT_INR} via GPay or QR, enter your 12-digit UTR / UPI reference number for Pastor verification.
+                </p>
+              </div>
+              <div>
+                <label className="label-text">UTR / Transaction Reference *</label>
+                <input
+                  required
+                  className="input-field"
+                  placeholder="Enter 12-digit UTR number"
+                  value={utr}
+                  onChange={(e) => setUtr(e.target.value)}
+                />
+              </div>
+              <label className="block p-3.5 rounded-xl border border-dashed border-violetPrimary/30 dark:border-white/20 text-[14px] text-center cursor-pointer hover:bg-lavenderSoft/40 dark:hover:bg-white/5 transition">
                 <Upload className="w-4 h-4 mx-auto mb-1 text-violetPrimary dark:text-goldAccent" />
-                {receipt ? receipt.name : 'Upload Receipt (Optional)'}
-                <input type="file" className="hidden" onChange={(e) => setReceipt(e.target.files?.[0] || null)} />
+                {receipt ? receipt.name : 'Upload Payment Screenshot (Optional)'}
+                <input
+                  type="file"
+                  accept="image/*,.pdf"
+                  className="hidden"
+                  onChange={(e) => setReceipt(e.target.files?.[0] || null)}
+                />
               </label>
-              <button type="submit" className="btn-primary w-full">
-                Submit for Verification
+              <button type="submit" disabled={submitting} className="btn-primary w-full">
+                {submitting ? 'Submitting...' : 'Submit Payment Reference'}
               </button>
             </form>
           </div>
