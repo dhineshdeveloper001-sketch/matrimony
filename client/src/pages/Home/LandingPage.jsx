@@ -62,7 +62,10 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen flex flex-col bg-lightBg dark:bg-darkBg text-textLightPrimary dark:text-white transition-colors duration-200">
       {/* NAVBAR */}
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-darkCard/95 backdrop-blur border-b border-lavenderSoft dark:border-white/10">
+      <header
+        className="sticky top-0 z-40 backdrop-blur border-b"
+        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+      >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-violetDeep flex items-center justify-center text-goldAccent">
@@ -127,7 +130,14 @@ export default function LandingPage() {
       </header>
 
       {/* HERO SECTION */}
-      <section id="home" className="py-12 sm:py-20">
+      <section
+        id="home"
+        className="py-12 sm:py-20"
+        style={{
+          background: 'linear-gradient(135deg, var(--hero-1, var(--bg)), var(--hero-2, var(--primary-soft)))',
+          color: 'var(--hero-text, var(--text))',
+        }}
+      >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 grid lg:grid-cols-2 gap-10 items-center">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -191,7 +201,7 @@ export default function LandingPage() {
       </section>
 
       {/* HOW IT WORKS */}
-      <section className="py-14 bg-white dark:bg-darkCard border-y border-lavenderSoft dark:border-white/10">
+      <section className="py-14 border-y" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <h2 className="font-heading text-[24px] sm:text-[28px] font-bold text-center text-violetDeep dark:text-white mb-10">
             How It Works
@@ -245,7 +255,7 @@ export default function LandingPage() {
       </section>
 
       {/* FEATURED PROFILES */}
-      <section className="py-14 bg-white dark:bg-darkCard border-y border-lavenderSoft dark:border-white/10">
+      <section className="py-14 border-y" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <h2 className="font-heading text-[24px] sm:text-[28px] font-bold text-violetDeep dark:text-white">
@@ -312,7 +322,7 @@ export default function LandingPage() {
       </section>
 
       {/* FAQ */}
-      <section className="py-14 bg-white dark:bg-darkCard border-t border-lavenderSoft dark:border-white/10">
+      <section className="py-14 border-t" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
         <div className="max-w-3xl mx-auto px-4 sm:px-6">
           <h2 className="font-heading text-[24px] sm:text-[28px] font-bold text-center text-violetDeep dark:text-white mb-8">
             Frequently Asked Questions

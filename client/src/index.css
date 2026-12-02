@@ -17,6 +17,10 @@
   --border: #e5d8f4;
   --text: #292134;
   --muted: #655a70;
+  --hero-1: #fbf9fe;
+  --hero-2: #eee5f8;
+  --hero-text: #292134;
+  --shadow: rgba(53, 32, 79, 0.08);
 }
 
 [data-palette='gold'] {
