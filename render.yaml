@@ -3,17 +3,17 @@ databases:
     databaseName: christian_matrimony
     user: matrimony_user
     plan: free
-    region: singapore
+    region: oregon
 
 services:
-  # Backend Node.js + Express + Prisma Web Service
+  # Single Render Web Service hosting BOTH React/Vite frontend and Express/Prisma backend
   - type: web
-    name: christian-matrimony-api
+    name: christian-matrimony-app
     runtime: node
     plan: free
-    region: singapore
+    region: oregon
     rootDir: .
-    buildCommand: npm --prefix server ci && npm --prefix server run build
+    buildCommand: npm --prefix server ci && npm --prefix server run build && npm --prefix client ci && npm --prefix client run build
     startCommand: npm --prefix server run prisma:deploy && npm --prefix server start
     healthCheckPath: /api/health
     envVars:
@@ -25,8 +25,6 @@ services:
           property: connectionString
       - key: CLIENT_URL
         sync: false
-      - key: CORS_ORIGINS
-        sync: false
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET
@@ -34,6 +32,8 @@ services:
       - key: COOKIE_SECRET
         generateValue: true
       - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: VITE_GOOGLE_CLIENT_ID
         sync: false
       - key: RESEND_API_KEY
         sync: false
@@ -58,21 +58,4 @@ services:
       - key: RAZORPAY_KEY_SECRET
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
-        sync: false
-
-  # Frontend React + Vite Static Site
-  - type: web
-    name: christian-matrimony-web
-    runtime: static
-    rootDir: client
-    buildCommand: npm ci && npm run build
-    staticPublishPath: dist
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    envVars:
-      - key: VITE_API_URL
-        sync: false
-      - key: VITE_GOOGLE_CLIENT_ID
         sync: false

@@ -1,8 +1,14 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 import { env } from './config/env.js';
 import prisma from './config/prisma.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
@@ -27,6 +33,18 @@ app.set('trust proxy', 1);
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com', 'https://checkout.razorpay.com'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://accounts.google.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com', 'https://*.googleusercontent.com'],
+        connectSrc: ["'self'", 'https://accounts.google.com', 'wss:', 'ws:'],
+        frameSrc: ["'self'", 'https://accounts.google.com', 'https://api.razorpay.com'],
+      },
+    },
   })
 );
 
@@ -105,6 +123,16 @@ app.use('/api/interests', interestRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api', biodataRoutes);
+
+// Serve React Vite build (client/dist) when hosted as a single Web Service
+const clientDistDir = path.resolve(__dirname, '../../client/dist');
+const clientIndexPath = path.join(clientDistDir, 'index.html');
+if (env.nodeEnv === 'production' && fs.existsSync(clientIndexPath)) {
+  app.use(express.static(clientDistDir));
+  app.get(/^(?!\/api\/|\/uploads\/).*/, (_req, res) => {
+    res.sendFile(clientIndexPath);
+  });
+}
 
 app.use(notFoundHandler);
 app.use(errorHandler);
