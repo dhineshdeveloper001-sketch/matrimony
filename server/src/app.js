@@ -1,0 +1,112 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
+import { env } from './config/env.js';
+import prisma from './config/prisma.js';
+import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
+
+import authRoutes from './routes/authRoutes.js';
+import otpRoutes from './routes/otpRoutes.js';
+import profileRoutes from './routes/profileRoutes.js';
+import membershipRoutes from './routes/membershipRoutes.js';
+import webhookRoutes from './routes/webhookRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+import searchRoutes from './routes/searchRoutes.js';
+import interestRoutes from './routes/interestRoutes.js';
+import messageRoutes from './routes/messageRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+import biodataRoutes from './routes/biodataRoutes.js';
+
+const app = express();
+
+// Trust Railway / reverse proxy headers for rate limiting & secure cookies
+app.set('trust proxy', 1);
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin || env.allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
+
+app.use(
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+  })
+);
+
+app.use(
+  express.json({
+    limit: '2mb',
+    verify: (req, _res, buf) => {
+      req.rawBody = buf.toString('utf8');
+    },
+  })
+);
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser(env.cookieSecret));
+
+// Serve only public profile photos when Cloudinary is not configured
+app.use('/uploads/public', express.static(env.publicUploadDir));
+
+app.get('/api/health', (_req, res) => {
+  res.json({
+    success: true,
+    service: 'christian-matrimony-api',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/api/ready', async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    return res.json({
+      success: true,
+      database: 'connected',
+      timestamp: new Date().toISOString(),
+    });
+  } catch {
+    return res.status(503).json({
+      success: false,
+      database: 'unavailable',
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/otp', otpRoutes);
+app.use('/api/profiles', profileRoutes);
+app.use('/api/membership', membershipRoutes);
+app.use('/api/webhooks', webhookRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/search', searchRoutes);
+app.use('/api/interests', interestRoutes);
+app.use('/api/messages', messageRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api', biodataRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+export default app;

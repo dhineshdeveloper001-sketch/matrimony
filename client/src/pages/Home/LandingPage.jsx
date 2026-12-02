@@ -1,0 +1,362 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  Cross,
+  ShieldCheck,
+  HeartHandshake,
+  Lock,
+  CheckCircle2,
+  ChevronDown,
+  Menu,
+  X,
+} from 'lucide-react';
+import api from '../../services/api';
+import ProfileCard from '../../components/ProfileCard';
+import ThemeToggle from '../../components/ThemeToggle';
+import GoogleContinueButton from '../../components/GoogleContinueButton';
+import { useAuth } from '../../contexts/AuthContext';
+
+const HOW_IT_WORKS = [
+  { step: '1', title: 'Create Profile', desc: 'Register in 5 simple steps with your personal, family, and church details.' },
+  { step: '2', title: 'Pastor Verification', desc: 'Our Church Administrator reviews your details so families can connect with trust.' },
+  { step: '3', title: 'Find Matches', desc: 'Search Christian brides and grooms by denomination, location, and age.' },
+  { step: '4', title: 'Connect With Families', desc: 'Send interest, get mutual acceptance, and begin respectful conversations.' },
+];
+
+const WHY_CHOOSE_US = [
+  { icon: ShieldCheck, title: 'Pastor Verified', desc: 'Every profile is reviewed by an authorized Church Administrator before becoming active.' },
+  { icon: HeartHandshake, title: 'Family Friendly', desc: 'Simple, dignified experience designed for brides, grooms, and parents alike.' },
+  { icon: Lock, title: 'Privacy Protected', desc: 'Your phone number and private church records are never shown publicly.' },
+];
+
+const FAQS = [
+  {
+    q: 'Who verifies profiles on Grace Christian Matrimony?',
+    a: 'All submitted profiles are reviewed by an authorized Pastor / Church Administrator before becoming visible to members.',
+  },
+  {
+    q: 'Are my phone number and baptism details public?',
+    a: 'No. Contact details remain private until mutual interest is accepted and you allow sharing.',
+  },
+  {
+    q: 'How much does membership cost?',
+    a: 'Only ₹1,000 per year (365 days), which starts after both payment and Pastor profile approval.',
+  },
+];
+
+export default function LandingPage() {
+  const { user } = useAuth();
+  const [featured, setFeatured] = useState([]);
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [openFaq, setOpenFaq] = useState(0);
+  const [googleError, setGoogleError] = useState('');
+
+  useEffect(() => {
+    api
+      .get('/search/featured')
+      .then((res) => setFeatured(res.data?.data || []))
+      .catch(() => setFeatured([]));
+  }, []);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-lightBg dark:bg-darkBg text-textLightPrimary dark:text-white transition-colors duration-200">
+      {/* NAVBAR */}
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-darkCard/95 backdrop-blur border-b border-lavenderSoft dark:border-white/10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-violetDeep flex items-center justify-center text-goldAccent">
+              <Cross className="w-5 h-5" />
+            </div>
+            <span className="font-heading font-bold text-lg text-violetDeep dark:text-white">
+              Grace Matrimony
+            </span>
+          </Link>
+
+          <nav className="hidden md:flex items-center gap-7 text-[15px] font-medium text-textLightSecondary dark:text-textDarkSecondary">
+            <a href="#home" className="hover:text-violetPrimary dark:hover:text-white transition">Home</a>
+            <Link to="/search" className="hover:text-violetPrimary dark:hover:text-white transition">Find Matches</Link>
+            <a href="#about" className="hover:text-violetPrimary dark:hover:text-white transition">About</a>
+            <a href="#membership" className="hover:text-violetPrimary dark:hover:text-white transition">Membership</a>
+          </nav>
+
+          <div className="hidden md:flex items-center gap-3">
+            <ThemeToggle />
+            {user ? (
+              <Link
+                to={
+                  user.role === 'PASTOR_ADMIN'
+                    ? '/admin/dashboard'
+                    : user.hasCompletedRegistration
+                    ? '/dashboard'
+                    : '/welcome'
+                }
+                className="btn-primary py-2 px-4 text-[14px]"
+              >
+                {user.hasCompletedRegistration ? 'Dashboard' : 'Register Now'}
+              </Link>
+            ) : (
+              <Link to="/login" className="btn-outline py-2 px-4 text-[14px]">Login</Link>
+            )}
+          </div>
+
+          <div className="md:hidden flex items-center gap-2">
+            <ThemeToggle />
+            <button
+              className="p-2 rounded-lg text-violetDeep dark:text-white"
+              onClick={() => setMobileMenu(!mobileMenu)}
+              aria-label="Toggle Menu"
+            >
+              {mobileMenu ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
+        </div>
+
+        {mobileMenu && (
+          <div className="md:hidden bg-white dark:bg-darkCard border-t border-lavenderSoft dark:border-white/10 px-4 py-4 space-y-3 text-[15px]">
+            <a href="#home" onClick={() => setMobileMenu(false)} className="block font-medium">Home</a>
+            <Link to="/search" onClick={() => setMobileMenu(false)} className="block font-medium">Find Matches</Link>
+            <a href="#about" onClick={() => setMobileMenu(false)} className="block font-medium">About</a>
+            <a href="#membership" onClick={() => setMobileMenu(false)} className="block font-medium">Membership</a>
+            <div className="pt-2 flex gap-3">
+              <Link to="/login" className="btn-outline flex-1 text-center py-2.5">Login</Link>
+              <Link to="/register" className="btn-primary flex-1 text-center py-2.5">Register</Link>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* HERO SECTION */}
+      <section id="home" className="py-12 sm:py-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 grid lg:grid-cols-2 gap-10 items-center">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45 }}
+          >
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-lavenderSoft dark:bg-white/10 text-violetDeep dark:text-goldAccent text-[13px] font-semibold mb-5">
+              Pastor-Verified Christian Matrimony
+            </span>
+            <h1 className="font-heading text-[32px] sm:text-[42px] font-bold text-violetDeep dark:text-white leading-tight">
+              Find Your God-Given Life Partner
+            </h1>
+            <p className="mt-4 text-[16px] sm:text-[17px] text-textLightSecondary dark:text-textDarkSecondary max-w-lg leading-relaxed">
+              Where faith brings two hearts and families together.
+            </p>
+            <div className="mt-7 space-y-3">
+              {user ? (
+                <div className="flex flex-wrap gap-3.5">
+                  <Link to="/search" className="btn-primary px-6 py-3.5">
+                    Find Your Partner
+                  </Link>
+                  <Link
+                    to={
+                      user.role === 'PASTOR_ADMIN'
+                        ? '/admin/dashboard'
+                        : user.hasCompletedRegistration
+                        ? '/dashboard'
+                        : '/welcome'
+                    }
+                    className="btn-gold px-6 py-3.5"
+                  >
+                    {user.hasCompletedRegistration ? 'Go to Dashboard' : 'Register Now'}
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <GoogleContinueButton onError={setGoogleError} />
+                  {googleError && (
+                    <p className="text-[13px] text-rose-600 dark:text-rose-300 font-medium">
+                      {googleError}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5 }}
+            className="rounded-3xl overflow-hidden border-4 border-white dark:border-darkCard shadow-lg"
+          >
+            <img
+              src="/images/hero-couple.jpg"
+              alt="Smiling Christian wedding couple in a sunlit church garden"
+              className="w-full h-[320px] sm:h-[400px] object-cover"
+            />
+          </motion.div>
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section className="py-14 bg-white dark:bg-darkCard border-y border-lavenderSoft dark:border-white/10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <h2 className="font-heading text-[24px] sm:text-[28px] font-bold text-center text-violetDeep dark:text-white mb-10">
+            How It Works
+          </h2>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {HOW_IT_WORKS.map((item) => (
+              <div
+                key={item.step}
+                className="p-6 rounded-2xl bg-lightBg dark:bg-darkBg border border-lavenderSoft dark:border-white/10"
+              >
+                <span className="inline-flex w-9 h-9 rounded-full bg-violetPrimary text-white font-bold items-center justify-center text-sm">
+                  {item.step}
+                </span>
+                <h3 className="font-heading text-lg font-semibold text-violetDeep dark:text-white mt-4">
+                  {item.title}
+                </h3>
+                <p className="text-[15px] text-textLightSecondary dark:text-textDarkSecondary mt-2 leading-relaxed">
+                  {item.desc}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* WHY CHOOSE US */}
+      <section id="about" className="py-14">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <h2 className="font-heading text-[24px] sm:text-[28px] font-bold text-center text-violetDeep dark:text-white mb-10">
+            Why Choose Us
+          </h2>
+          <div className="grid md:grid-cols-3 gap-6">
+            {WHY_CHOOSE_US.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.title} className="card-elegant p-6">
+                  <div className="w-11 h-11 rounded-xl bg-lavenderSoft dark:bg-white/10 text-violetPrimary dark:text-goldAccent flex items-center justify-center mb-4">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <h3 className="font-heading text-xl font-semibold text-violetDeep dark:text-white">
+                    {item.title}
+                  </h3>
+                  <p className="text-[15px] text-textLightSecondary dark:text-textDarkSecondary mt-2 leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* FEATURED PROFILES */}
+      <section className="py-14 bg-white dark:bg-darkCard border-y border-lavenderSoft dark:border-white/10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+            <h2 className="font-heading text-[24px] sm:text-[28px] font-bold text-violetDeep dark:text-white">
+              Featured Profiles
+            </h2>
+            <Link to="/search" className="btn-outline py-2 px-4 text-[14px]">
+              View All Matches
+            </Link>
+          </div>
+          {featured.length > 0 ? (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {featured.slice(0, 3).map((profile) => (
+                <ProfileCard key={profile.id} profile={profile} showActions={false} />
+              ))}
+            </div>
+          ) : (
+            <div className="p-8 rounded-2xl bg-lightBg dark:bg-darkBg border border-lavenderSoft dark:border-white/10 text-center">
+              <p className="text-[16px] font-medium text-violetDeep dark:text-white">
+                Approved profiles appear here after Pastor verification.
+              </p>
+              <Link to="/register" className="btn-primary mt-4">
+                Create Profile
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* MEMBERSHIP PLAN */}
+      <section id="membership" className="py-14">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6">
+          <div className="card-elegant p-8 sm:p-10 bg-violetDeep text-white border-none">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-goldAccent">
+                  Christian Matrimony Annual Plan
+                </p>
+                <h2 className="font-heading text-[32px] font-bold mt-2">
+                  &#8377;1,000 <span className="text-base font-normal text-white/80">/ year</span>
+                </h2>
+                <ul className="mt-4 space-y-2 text-[15px] text-white/90">
+                  {[
+                    'Create matrimonial profile',
+                    'Discover Christian matches',
+                    'Send and receive interests',
+                    'Access approved profile details',
+                    'Connect with mutually interested members',
+                  ].map((b) => (
+                    <li key={b} className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-goldAccent shrink-0" />
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="shrink-0">
+                <Link to="/register" className="btn-gold px-7 py-3.5">
+                  Subscribe Now
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="py-14 bg-white dark:bg-darkCard border-t border-lavenderSoft dark:border-white/10">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6">
+          <h2 className="font-heading text-[24px] sm:text-[28px] font-bold text-center text-violetDeep dark:text-white mb-8">
+            Frequently Asked Questions
+          </h2>
+          <div className="space-y-3">
+            {FAQS.map((faq, idx) => (
+              <div key={faq.q} className="card-elegant overflow-hidden">
+                <button
+                  onClick={() => setOpenFaq(openFaq === idx ? -1 : idx)}
+                  className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 font-semibold text-[16px] text-violetDeep dark:text-white"
+                >
+                  <span>{faq.q}</span>
+                  <ChevronDown
+                    className={`w-5 h-5 shrink-0 transition-transform ${openFaq === idx ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {openFaq === idx && (
+                  <div className="px-5 pb-4 text-[15px] text-textLightSecondary dark:text-textDarkSecondary leading-relaxed">
+                    {faq.a}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer className="bg-violetDeep text-white py-10 mt-auto">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[14px]">
+          <div className="flex items-center gap-2">
+            <Cross className="w-4 h-4 text-goldAccent" />
+            <span className="font-heading font-semibold">Grace Christian Matrimony</span>
+          </div>
+          <div className="flex flex-wrap gap-6 text-white/80">
+            <Link to="/legal/privacy" className="hover:text-white">Privacy Policy</Link>
+            <Link to="/legal/terms" className="hover:text-white">Terms</Link>
+            <Link to="/legal/refund" className="hover:text-white">Refund Policy</Link>
+          </div>
+          <p className="text-white/70 text-[13px]">
+            &copy; {new Date().getFullYear()} Grace Christian Matrimony
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -1,0 +1,718 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../server/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================================================
+// ENUMS
+// ==================================================
+
+enum UserRole {
+  MEMBER
+  PARENT_GUARDIAN
+  PASTOR_ADMIN
+}
+
+enum RegisteringAs {
+  BRIDE
+  GROOM
+  PARENT_GUARDIAN
+}
+
+enum Gender {
+  FEMALE
+  MALE
+}
+
+enum MaritalStatus {
+  NEVER_MARRIED
+  DIVORCED
+  WIDOWED
+  OTHER
+}
+
+enum EmploymentType {
+  GOVERNMENT
+  PRIVATE
+  BUSINESS
+  SELF_EMPLOYED
+  MINISTRY
+  OTHER
+}
+
+enum ChurchAttendance {
+  REGULAR
+  OCCASIONALLY
+  OTHER
+}
+
+enum FamilyType {
+  NUCLEAR
+  JOINT
+}
+
+enum ProfileStatus {
+  DRAFT
+  PENDING_PAYMENT
+  PENDING_APPROVAL
+  CORRECTION_REQUESTED
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum MembershipStatus {
+  PENDING_PAYMENT
+  PAYMENT_COMPLETED
+  PENDING_APPROVAL
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  RAZORPAY
+  CASHFREE
+  MANUAL_UPI
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+  MANUAL_VERIFICATION_PENDING
+  REJECTED
+}
+
+enum InterestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  IGNORED
+  WITHDRAWN
+}
+
+enum DocumentType {
+  IDENTITY_PROOF
+  CHURCH_LETTER
+  PAYMENT_RECEIPT
+  OTHER
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum OtpPurpose {
+  MOBILE_VERIFY
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+// ==================================================
+// 1. USERS & AUTHENTICATION
+// ==================================================
+
+model User {
+  id                  String    @id @default(uuid())
+  email               String    @unique
+  phone               String?   @unique
+  passwordHash        String?   @map("password_hash")
+  googleId            String?   @unique @map("google_id")
+  authProvider        String    @default("LOCAL") @map("auth_provider")
+  fullName            String    @map("full_name")
+  role                UserRole  @default(MEMBER)
+  registeringAs       RegisteringAs @default(BRIDE) @map("registering_as")
+
+  // Parent / Guardian metadata when registering on behalf of child
+  parentName          String?   @map("parent_name")
+  parentRelationship  String?   @map("parent_relationship")
+  wardName            String?   @map("ward_name")
+  parentConsentGiven  Boolean   @default(false) @map("parent_consent_given")
+
+  isEmailVerified     Boolean   @default(false) @map("is_email_verified")
+  isPhoneVerified     Boolean   @default(false) @map("is_phone_verified")
+  isActive            Boolean   @default(true)  @map("is_active")
+  isSuspended         Boolean   @default(false) @map("is_suspended")
+  suspensionReason    String?   @map("suspension_reason")
+  deletedAt           DateTime? @map("deleted_at")
+  lastLoginAt         DateTime? @map("last_login_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  profile             MemberProfile?
+  refreshTokens       RefreshToken[]
+  consents            UserConsent[]
+  notifications       Notification[]
+  memberships         Membership[]
+  paymentTransactions PaymentTransaction[]
+  adminAuditLogs      AdminAuditLog[] @relation("AdminActor")
+  reportsFiled        ProfileReport[] @relation("Reporter")
+  blockedUsers        BlockedUser[]   @relation("Blocker")
+  blockedByUsers      BlockedUser[]   @relation("Blocked")
+  savedSearches       SavedSearch[]
+  otpVerifications    OtpVerification[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([googleId])
+  @@index([role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  tokenHash   String   @unique @map("token_hash")
+  familyId    String   @map("family_id")
+  isRevoked   Boolean  @default(false) @map("is_revoked")
+  replacedBy  String?  @map("replaced_by")
+  userAgent   String?  @map("user_agent")
+  ipAddress   String?  @map("ip_address")
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model OtpVerification {
+  id          String     @id @default(uuid())
+  userId      String?    @map("user_id")
+  target      String     // email or phone
+  purpose     OtpPurpose
+  otpHash     String     @map("otp_hash")
+  attempts    Int        @default(0)
+  isUsed      Boolean    @default(false) @map("is_used")
+  lastSentAt  DateTime   @default(now()) @map("last_sent_at")
+  verifiedAt  DateTime?  @map("verified_at")
+  expiresAt   DateTime   @map("expires_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([target, purpose])
+  @@index([expiresAt])
+  @@map("otp_verifications")
+}
+
+model UserConsent {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  consentType String   @map("consent_type") // ACCURACY, PHOTO_SUBMIT, PRIVACY_TERMS, NO_GUARANTEE, SPIRITUAL_DATA, PARENT_CONSENT, BIODATA_BAPTISM
+  granted     Boolean  @default(true)
+  version     String   @default("1.0")
+  ipAddress   String?  @map("ip_address")
+  grantedAt   DateTime @default(now()) @map("granted_at")
+  revokedAt   DateTime? @map("revoked_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consentType])
+  @@map("user_consents")
+}
+
+// ==================================================
+// 2. DENOMINATIONS & CHURCHES (MANAGED BY PASTOR/ADMIN)
+// ==================================================
+
+model Denomination {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  churches         Church[]
+  spiritualDetails SpiritualDetails[]
+
+  @@map("denominations")
+}
+
+model Church {
+  id              String   @id @default(uuid())
+  name            String
+  denominationId  String?  @map("denomination_id")
+  diocese         String?
+  parish          String?
+  location        String?
+  district        String?
+  state           String?
+  pastorName      String?  @map("pastor_name")
+  isVerified      Boolean  @default(false) @map("is_verified")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  denomination     Denomination?    @relation(fields: [denominationId], references: [id], onDelete: SetNull)
+  spiritualDetails SpiritualDetails[]
+
+  @@index([name])
+  @@index([denominationId])
+  @@map("churches")
+}
+
+// ==================================================
+// 3. MEMBER PROFILES & RELATED DETAILS
+// ==================================================
+
+model MemberProfile {
+  id                    String        @id @default(uuid())
+  userId                String        @unique @map("user_id")
+  matrimonyId           String        @unique @map("matrimony_id") // e.g., CM2026-0001
+  fullName              String        @map("full_name")
+  displayName           String        @map("display_name") // privacy-safe name
+  gender                Gender
+  dateOfBirth           DateTime      @map("date_of_birth")
+  heightCm              Int           @map("height_cm")
+  weightKg              Int?          @map("weight_kg")
+  maritalStatus         MaritalStatus @default(NEVER_MARRIED) @map("marital_status")
+  motherTongue          String        @map("mother_tongue")
+  nativePlace           String        @map("native_place")
+  currentLocation       String        @map("current_location")
+  district              String
+  state                 String
+  country               String        @default("India")
+  nationality           String        @default("Indian")
+  physicalDisability    String?       @map("physical_disability")
+  aboutMe               String        @map("about_me")
+
+  // Verification & Visibility
+  profileStatus         ProfileStatus @default(DRAFT) @map("profile_status")
+  rejectionReason       String?       @map("rejection_reason")
+  correctionNotes       String?       @map("correction_notes")
+  isPastorVerified      Boolean       @default(false) @map("is_pastor_verified")
+  isIdVerified          Boolean       @default(false) @map("is_id_verified")
+  isChurchVerified      Boolean       @default(false) @map("is_church_verified")
+  verifiedByAdminId     String?       @map("verified_by_admin_id")
+  verifiedAt            DateTime?     @map("verified_at")
+  visibilityMode        String        @default("MEMBERS_ONLY") @map("visibility_mode") // MEMBERS_ONLY, HIDDEN
+  showPhoneToMatches    Boolean       @default(false) @map("show_phone_to_matches")
+  completionPercentage  Int           @default(0) @map("completion_percentage")
+  profileViews          Int           @default(0) @map("profile_views")
+  lastActiveAt          DateTime      @default(now()) @map("last_active_at")
+  submittedAt           DateTime?     @map("submitted_at")
+  deletedAt             DateTime?     @map("deleted_at")
+  createdAt             DateTime      @default(now()) @map("created_at")
+  updatedAt             DateTime      @updatedAt @map("updated_at")
+
+  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyDetails      FamilyDetails?
+  spiritualDetails   SpiritualDetails?
+  educationDetails   EducationDetails?
+  careerDetails      CareerDetails?
+  partnerPreferences PartnerPreferences?
+  photos             ProfilePhoto[]
+  documents          VerificationDocument[]
+
+  interestsSent      Interest[]              @relation("InterestSender")
+  interestsReceived  Interest[]              @relation("InterestReceiver")
+  matchesAsA         Match[]                 @relation("MatchMemberA")
+  matchesAsB         Match[]                 @relation("MatchMemberB")
+  shortlistsMade     Shortlist[]             @relation("ShortlistActor")
+  shortlistedBy      Shortlist[]             @relation("ShortlistTarget")
+  reportsReceived    ProfileReport[]         @relation("ReportedProfile")
+
+  @@index([gender, profileStatus])
+  @@index([district, state])
+  @@index([matrimonyId])
+  @@index([profileStatus])
+  @@map("member_profiles")
+}
+
+model EducationDetails {
+  id                String   @id @default(uuid())
+  profileId         String   @unique @map("profile_id")
+  highestEducation  String   @map("highest_education")
+  degree            String
+  collegeUniversity String   @map("college_university")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  profile MemberProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("education_details")
+}
+
+model CareerDetails {
+  id                String         @id @default(uuid())
+  profileId         String         @unique @map("profile_id")
+  profession        String
+  companyName       String?        @map("company_name")
+  workingLocation   String         @map("working_location")
+  annualIncomeRange String         @map("annual_income_range")
+  employmentType    EmploymentType @map("employment_type")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  profile MemberProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("career_details")
+}
+
+model SpiritualDetails {
+  id                   String           @id @default(uuid())
+  profileId            String           @unique @map("profile_id")
+  denominationId       String?          @map("denomination_id")
+  denominationName     String           @map("denomination_name")
+  churchId             String?          @map("church_id")
+  churchName           String           @map("church_name")
+  churchLocation       String           @map("church_location")
+  diocese              String?
+  parish               String?
+  pastorName           String?          @map("pastor_name")
+  pastorContactPrivate String?          @map("pastor_contact_private") // NEVER exposed publicly
+  isBaptized           Boolean          @default(false) @map("is_baptized")
+  baptismDate          DateTime?        @map("baptism_date")
+  baptismChurch        String?          @map("baptism_church")
+  baptismType          String?          @map("baptism_type")
+  salvationExperience  String?          @map("salvation_experience")
+  faithTestimony       String?          @map("faith_testimony")
+  churchAttendance     ChurchAttendance @default(REGULAR) @map("church_attendance")
+  ministryInvolvement  String[]         @default([]) @map("ministry_involvement")
+  willingForPrayer     Boolean          @default(true) @map("willing_for_prayer")
+  spiritualConsent     Boolean          @default(true) @map("spiritual_consent")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  profile      MemberProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  denomination Denomination? @relation(fields: [denominationId], references: [id], onDelete: SetNull)
+  church       Church?       @relation(fields: [churchId], references: [id], onDelete: SetNull)
+
+  @@index([denominationName])
+  @@index([isBaptized])
+  @@map("spiritual_details")
+}
+
+model FamilyDetails {
+  id                 String     @id @default(uuid())
+  profileId          String     @unique @map("profile_id")
+  fatherName         String     @map("father_name")
+  fatherOccupation   String?    @map("father_occupation")
+  fatherAlive        Boolean    @default(true) @map("father_alive")
+  motherName         String     @map("mother_name")
+  motherOccupation   String?    @map("mother_occupation")
+  motherAlive        Boolean    @default(true) @map("mother_alive")
+  familyType         FamilyType @default(NUCLEAR) @map("family_type")
+  siblingsCount      Int        @default(0) @map("siblings_count")
+  brothersCount      Int        @default(0) @map("brothers_count")
+  sistersCount       Int        @default(0) @map("sisters_count")
+  marriedSiblings    Int        @default(0) @map("married_siblings")
+  familyNativePlace  String     @map("family_native_place")
+  familyDenomination String     @map("family_denomination")
+  familyChurch       String     @map("family_church")
+  familyPastor       String?    @map("family_pastor")
+  familyBackground   String?    @map("family_background")
+  familyExpectations String?    @map("family_expectations")
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  profile MemberProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("family_details")
+}
+
+model PartnerPreferences {
+  id                    String   @id @default(uuid())
+  profileId             String   @unique @map("profile_id")
+  minAge                Int      @default(21) @map("min_age")
+  maxAge                Int      @default(35) @map("max_age")
+  minHeightCm           Int      @default(145) @map("min_height_cm")
+  maxHeightCm           Int      @default(195) @map("max_height_cm")
+  preferredDenominations String[] @default([]) @map("preferred_denominations")
+  preferredMaritalStatus String[] @default(["NEVER_MARRIED"]) @map("preferred_marital_status")
+  preferredEducation    String[] @default([]) @map("preferred_education")
+  preferredProfession   String[] @default([]) @map("preferred_profession")
+  preferredDistricts    String[] @default([]) @map("preferred_districts")
+  preferredStates       String[] @default([]) @map("preferred_states")
+  preferredCountries    String[] @default(["India"]) @map("preferred_countries")
+  preferredFamilyBg     String?  @map("preferred_family_bg")
+  preferredSpiritual    String?  @map("preferred_spiritual")
+  otherExpectations     String?  @map("other_expectations")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  profile MemberProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("partner_preferences")
+}
+
+model ProfilePhoto {
+  id         String   @id @default(uuid())
+  profileId  String   @map("profile_id")
+  url        String
+  publicId   String?  @map("public_id")
+  photoType  String   @default("ADDITIONAL") @map("photo_type") // PROFILE, ADDITIONAL, FAMILY
+  isPrimary  Boolean  @default(false) @map("is_primary")
+  isApproved Boolean  @default(true) @map("is_approved")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  profile MemberProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@map("profile_photos")
+}
+
+model VerificationDocument {
+  id                 String             @id @default(uuid())
+  profileId          String             @map("profile_id")
+  documentType       DocumentType       @map("document_type")
+  fileName           String             @map("file_name")
+  storagePath        String             @map("storage_path") // Private path, never publicly served
+  mimeType           String             @map("mime_type")
+  fileSize           Int                @map("file_size")
+  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
+  reviewedByAdminId  String?            @map("reviewed_by_admin_id")
+  reviewNotes        String?            @map("review_notes")
+  reviewedAt         DateTime?          @map("reviewed_at")
+  createdAt          DateTime           @default(now()) @map("created_at")
+
+  profile MemberProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, documentType])
+  @@map("verification_documents")
+}
+
+// ==================================================
+// 4. MEMBERSHIPS & PAYMENTS
+// ==================================================
+
+model Membership {
+  id          String           @id @default(uuid())
+  userId      String           @map("user_id")
+  planName    String           @default("Annual Christian Matrimony Plan") @map("plan_name")
+  amountInr   Int              @default(1000) @map("amount_inr")
+  startDate   DateTime?        @map("start_date")
+  expiryDate  DateTime?        @map("expiry_date")
+  renewalDate DateTime?        @map("renewal_date")
+  status      MembershipStatus @default(PENDING_PAYMENT)
+  paymentId   String?          @map("payment_id")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  user    User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payment PaymentTransaction? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([expiryDate])
+  @@map("memberships")
+}
+
+model PaymentTransaction {
+  id                 String        @id @default(uuid())
+  userId             String        @map("user_id")
+  amountInr          Int           @default(1000) @map("amount_inr")
+  currency           String        @default("INR")
+  paymentMethod      PaymentMethod @default(RAZORPAY) @map("payment_method")
+  gatewayOrderId     String?       @unique @map("gateway_order_id")
+  gatewayPaymentId   String?       @unique @map("gateway_payment_id")
+  gatewaySignature   String?       @map("gateway_signature")
+  utrReference       String?       @unique @map("utr_reference") // For Manual UPI mode
+  receiptStoragePath String?       @map("receipt_storage_path")
+  idempotencyKey     String        @unique @map("idempotency_key")
+  status             PaymentStatus @default(CREATED)
+  verifiedByAdminId  String?       @map("verified_by_admin_id")
+  failureReason      String?       @map("failure_reason")
+  webhookPayload     Json?         @map("webhook_payload")
+  paidAt             DateTime?     @map("paid_at")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@index([userId, status])
+  @@index([gatewayOrderId])
+  @@map("payment_transactions")
+}
+
+// ==================================================
+// 5. INTERESTS, MATCHES, SHORTLISTS & MESSAGING
+// ==================================================
+
+model Interest {
+  id                String         @id @default(uuid())
+  senderProfileId   String         @map("sender_profile_id")
+  receiverProfileId String         @map("receiver_profile_id")
+  message           String?
+  status            InterestStatus @default(PENDING)
+  respondedAt       DateTime?      @map("responded_at")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  senderProfile   MemberProfile @relation("InterestSender", fields: [senderProfileId], references: [id], onDelete: Cascade)
+  receiverProfile MemberProfile @relation("InterestReceiver", fields: [receiverProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([senderProfileId, receiverProfileId])
+  @@index([receiverProfileId, status])
+  @@map("interests")
+}
+
+model Match {
+  id           String   @id @default(uuid())
+  memberAId    String   @map("member_a_id")
+  memberBId    String   @map("member_b_id")
+  isActive     Boolean  @default(true) @map("is_active")
+  matchedAt    DateTime @default(now()) @map("matched_at")
+
+  memberA      MemberProfile @relation("MatchMemberA", fields: [memberAId], references: [id], onDelete: Cascade)
+  memberB      MemberProfile @relation("MatchMemberB", fields: [memberBId], references: [id], onDelete: Cascade)
+  conversation Conversation?
+
+  @@unique([memberAId, memberBId])
+  @@map("matches")
+}
+
+model Conversation {
+  id            String    @id @default(uuid())
+  matchId       String    @unique @map("match_id")
+  lastMessageAt DateTime? @map("last_message_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  match    Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@map("conversations")
+}
+
+model Message {
+  id             String    @id @default(uuid())
+  conversationId String    @map("conversation_id")
+  senderUserId   String    @map("sender_user_id")
+  content        String
+  isRead         Boolean   @default(false) @map("is_read")
+  readAt         DateTime? @map("read_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model Shortlist {
+  id              String   @id @default(uuid())
+  actorProfileId  String   @map("actor_profile_id")
+  targetProfileId String   @map("target_profile_id")
+  notes           String?
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  actorProfile  MemberProfile @relation("ShortlistActor", fields: [actorProfileId], references: [id], onDelete: Cascade)
+  targetProfile MemberProfile @relation("ShortlistTarget", fields: [targetProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([actorProfileId, targetProfileId])
+  @@map("shortlists")
+}
+
+model SavedSearch {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  name      String
+  filters   Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("saved_searches")
+}
+
+// ==================================================
+// 6. NOTIFICATIONS, SAFETY & ADMIN AUDIT LOGS
+// ==================================================
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  type      String
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model ProfileReport {
+  id                String       @id @default(uuid())
+  reporterUserId    String       @map("reporter_user_id")
+  reportedProfileId String       @map("reported_profile_id")
+  reason            String
+  details           String?
+  status            ReportStatus @default(OPEN)
+  adminNotes        String?      @map("admin_notes")
+  resolvedByAdminId String?      @map("resolved_by_admin_id")
+  resolvedAt        DateTime?    @map("resolved_at")
+  createdAt         DateTime     @default(now()) @map("created_at")
+
+  reporter        User          @relation("Reporter", fields: [reporterUserId], references: [id], onDelete: Cascade)
+  reportedProfile MemberProfile @relation("ReportedProfile", fields: [reportedProfileId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("profile_reports")
+}
+
+model BlockedUser {
+  id            String   @id @default(uuid())
+  blockerUserId String   @map("blocker_user_id")
+  blockedUserId String   @map("blocked_user_id")
+  reason        String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  blocker User @relation("Blocker", fields: [blockerUserId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerUserId, blockedUserId])
+  @@map("blocked_users")
+}
+
+model AdminAuditLog {
+  id         String   @id @default(uuid())
+  adminId    String   @map("admin_id")
+  action     String   // PROFILE_APPROVED, PROFILE_REJECTED, PAYMENT_VERIFIED, MEMBERSHIP_ACTIVATED, ACCOUNT_SUSPENDED, etc.
+  targetType String   @map("target_type") // USER, PROFILE, PAYMENT, MEMBERSHIP, CHURCH, DENOMINATION, SETTINGS
+  targetId   String   @map("target_id")
+  details    Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  admin User @relation("AdminActor", fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("admin_audit_logs")
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}

@@ -1,0 +1,50 @@
+import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+
+const nodeEnv = process.env.NODE_ENV || 'development';
+const configuredOrigins = (process.env.CORS_ORIGINS || process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+const devOrigins = nodeEnv !== 'production' ? ['http://localhost:5173', 'http://localhost:5174'] : [];
+
+export const env = {
+  nodeEnv,
+  port: Number(process.env.PORT || 5000),
+  clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  allowedOrigins: Array.from(new Set([...configuredOrigins, ...devOrigins])),
+  databaseUrl: process.env.DATABASE_URL || '',
+  jwtAccessSecret: process.env.JWT_ACCESS_SECRET || 'dev_access_secret_change_in_production_32chars',
+  jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || 'dev_refresh_secret_change_in_production_32chars',
+  jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
+  jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+  cookieSecret: process.env.COOKIE_SECRET || 'dev_cookie_secret_change_in_production',
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+  cashfreeAppId: process.env.CASHFREE_APP_ID || '',
+  cashfreeSecretKey: process.env.CASHFREE_SECRET_KEY || '',
+  cashfreeWebhookSecret: process.env.CASHFREE_WEBHOOK_SECRET || '',
+  churchBeneficiaryName: process.env.CHURCH_BENEFICIARY_NAME || 'Grace Christian Fellowship Matrimony Trust',
+  churchUpiId: process.env.CHURCH_UPI_ID || 'gracefellowship@upi',
+  annualMembershipAmountInr: Number(process.env.ANNUAL_MEMBERSHIP_AMOUNT_INR || 1000),
+  annualMembershipDays: Number(process.env.ANNUAL_MEMBERSHIP_DAYS || 365),
+  cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+  cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
+  cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
+  privateUploadDir: process.env.PRIVATE_UPLOAD_DIR || path.resolve(__dirname, '../../../private_uploads'),
+  publicUploadDir: process.env.PUBLIC_UPLOAD_DIR || path.resolve(__dirname, '../../../public_uploads'),
+  resendApiKey: process.env.RESEND_API_KEY || '',
+  emailFrom: process.env.EMAIL_FROM || 'Grace Christian Matrimony <onboarding@resend.dev>',
+  otpLength: Number(process.env.OTP_LENGTH || 6),
+  otpExpiryMinutes: Number(process.env.OTP_EXPIRY_MINUTES || 5),
+  otpResendCooldownSeconds: Number(process.env.OTP_RESEND_COOLDOWN_SECONDS || 60),
+  otpMaxAttempts: Number(process.env.OTP_MAX_ATTEMPTS || 5),
+};

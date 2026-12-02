@@ -1,0 +1,283 @@
+import prisma from '../config/prisma.js';
+import { calculateAge } from '../utils/age.js';
+import { DEFAULT_MATCHING_WEIGHTS } from '../constants/matrimony.js';
+import { computeCompatibilityScore } from '../services/matchingService.js';
+
+function formatPublicCard(profile) {
+  const primaryPhoto = profile.photos?.find((p) => p.isPrimary) || profile.photos?.[0];
+  return {
+    id: profile.id,
+    matrimonyId: profile.matrimonyId,
+    displayName: profile.displayName,
+    gender: profile.gender,
+    age: calculateAge(profile.dateOfBirth),
+    heightCm: profile.heightCm,
+    maritalStatus: profile.maritalStatus,
+    district: profile.district,
+    state: profile.state,
+    country: profile.country,
+    education: profile.educationDetails?.highestEducation || profile.educationDetails?.degree || '-',
+    profession: profile.careerDetails?.profession || '-',
+    denomination: profile.spiritualDetails?.denominationName || '-',
+    churchName: profile.spiritualDetails?.churchName || '-',
+    isPastorVerified: profile.isPastorVerified,
+    isIdVerified: profile.isIdVerified,
+    isChurchVerified: profile.isChurchVerified,
+    photoUrl: primaryPhoto?.url || null,
+    lastActiveAt: profile.lastActiveAt,
+  };
+}
+
+export async function getFeaturedProfiles(req, res, next) {
+  try {
+    const profiles = await prisma.memberProfile.findMany({
+      where: {
+        profileStatus: 'APPROVED',
+        visibilityMode: 'MEMBERS_ONLY',
+        deletedAt: null,
+        user: {
+          isActive: true,
+          isSuspended: false,
+          memberships: {
+            some: { status: 'ACTIVE', expiryDate: { gt: new Date() } },
+          },
+        },
+      },
+      take: 6,
+      orderBy: { verifiedAt: 'desc' },
+      include: {
+        educationDetails: true,
+        careerDetails: true,
+        spiritualDetails: { select: { denominationName: true, churchName: true } },
+        photos: { where: { isApproved: true }, orderBy: [{ isPrimary: 'desc' }] },
+      },
+    });
+
+    return res.json({
+      success: true,
+      data: profiles.map(formatPublicCard),
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function searchProfiles(req, res, next) {
+  try {
+    const page = Math.max(1, Number(req.query.page || 1));
+    const limit = Math.min(30, Math.max(1, Number(req.query.limit || 12)));
+    const skip = (page - 1) * limit;
+
+    const {
+      gender,
+      minAge,
+      maxAge,
+      minHeight,
+      maxHeight,
+      denomination,
+      church,
+      diocese,
+      parish,
+      isBaptized,
+      maritalStatus,
+      education,
+      profession,
+      income,
+      state,
+      district,
+      country,
+      motherTongue,
+      sortBy = 'latest',
+    } = req.query;
+
+    const blockedRows = await prisma.blockedUser.findMany({
+      where: {
+        OR: [{ blockerUserId: req.user.id }, { blockedUserId: req.user.id }],
+      },
+    });
+    const excludedUserIds = [
+      req.user.id,
+      ...blockedRows.map((b) => (b.blockerUserId === req.user.id ? b.blockedUserId : b.blockerUserId)),
+    ];
+
+    const now = new Date();
+    const dobFilter = {};
+    if (minAge) {
+      dobFilter.lte = new Date(now.getFullYear() - Number(minAge), now.getMonth(), now.getDate());
+    }
+    if (maxAge) {
+      dobFilter.gte = new Date(now.getFullYear() - Number(maxAge) - 1, now.getMonth(), now.getDate());
+    }
+
+    const where = {
+      userId: { notIn: excludedUserIds },
+      profileStatus: 'APPROVED',
+      visibilityMode: 'MEMBERS_ONLY',
+      deletedAt: null,
+      user: {
+        isActive: true,
+        isSuspended: false,
+        memberships: { some: { status: 'ACTIVE', expiryDate: { gt: now } } },
+      },
+      ...(gender ? { gender } : {}),
+      ...(Object.keys(dobFilter).length > 0 ? { dateOfBirth: dobFilter } : {}),
+      ...(minHeight || maxHeight
+        ? {
+            heightCm: {
+              ...(minHeight ? { gte: Number(minHeight) } : {}),
+              ...(maxHeight ? { lte: Number(maxHeight) } : {}),
+            },
+          }
+        : {}),
+      ...(maritalStatus ? { maritalStatus } : {}),
+      ...(state ? { state: { contains: state, mode: 'insensitive' } } : {}),
+      ...(district ? { district: { contains: district, mode: 'insensitive' } } : {}),
+      ...(country ? { country: { contains: country, mode: 'insensitive' } } : {}),
+      ...(motherTongue ? { motherTongue: { contains: motherTongue, mode: 'insensitive' } } : {}),
+      ...(education
+        ? { educationDetails: { highestEducation: { contains: education, mode: 'insensitive' } } }
+        : {}),
+      ...(profession || income
+        ? {
+            careerDetails: {
+              ...(profession ? { profession: { contains: profession, mode: 'insensitive' } } : {}),
+              ...(income ? { annualIncomeRange: { contains: income, mode: 'insensitive' } } : {}),
+            },
+          }
+        : {}),
+      ...(denomination || church || diocese || parish || isBaptized !== undefined
+        ? {
+            spiritualDetails: {
+              ...(denomination ? { denominationName: denomination } : {}),
+              ...(church ? { churchName: { contains: church, mode: 'insensitive' } } : {}),
+              ...(diocese ? { diocese: { contains: diocese, mode: 'insensitive' } } : {}),
+              ...(parish ? { parish: { contains: parish, mode: 'insensitive' } } : {}),
+              ...(isBaptized === 'true' || isBaptized === 'false'
+                ? { isBaptized: isBaptized === 'true' }
+                : {}),
+            },
+          }
+        : {}),
+    };
+
+    let orderBy = { createdAt: 'desc' };
+    if (sortBy === 'age') orderBy = { dateOfBirth: 'desc' };
+    if (sortBy === 'education') orderBy = { educationDetails: { highestEducation: 'asc' } };
+
+    const [items, total] = await Promise.all([
+      prisma.memberProfile.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy,
+        include: {
+          educationDetails: true,
+          careerDetails: true,
+          spiritualDetails: { select: { denominationName: true, churchName: true } },
+          photos: { where: { isApproved: true }, orderBy: [{ isPrimary: 'desc' }] },
+        },
+      }),
+      prisma.memberProfile.count({ where }),
+    ]);
+
+    return res.json({
+      success: true,
+      data: {
+        items: items.map(formatPublicCard),
+        pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getRecommendations(req, res, next) {
+  try {
+    const myProfile = await prisma.memberProfile.findUnique({
+      where: { userId: req.user.id },
+      include: { partnerPreferences: true, spiritualDetails: true },
+    });
+
+    if (!myProfile) {
+      return res.json({ success: true, data: [] });
+    }
+
+    const weightsSetting = await prisma.systemSetting.findUnique({
+      where: { key: 'matching_weights' },
+    });
+    const weights = weightsSetting?.value || DEFAULT_MATCHING_WEIGHTS;
+
+    const targetGender = myProfile.gender === 'MALE' ? 'FEMALE' : 'MALE';
+    const now = new Date();
+
+    const candidates = await prisma.memberProfile.findMany({
+      where: {
+        userId: { not: req.user.id },
+        gender: targetGender,
+        profileStatus: 'APPROVED',
+        visibilityMode: 'MEMBERS_ONLY',
+        deletedAt: null,
+        user: {
+          isActive: true,
+          isSuspended: false,
+          memberships: { some: { status: 'ACTIVE', expiryDate: { gt: now } } },
+        },
+      },
+      take: 40,
+      include: {
+        educationDetails: true,
+        careerDetails: true,
+        spiritualDetails: {
+          select: {
+            denominationName: true,
+            churchName: true,
+            churchAttendance: true,
+            willingForPrayer: true,
+          },
+        },
+        photos: { where: { isApproved: true }, orderBy: [{ isPrimary: 'desc' }] },
+      },
+    });
+
+    const scored = candidates
+      .map((cand) => ({
+        ...formatPublicCard(cand),
+        compatibilityScore: computeCompatibilityScore(myProfile, cand, weights),
+      }))
+      .sort((a, b) => b.compatibilityScore - a.compatibilityScore)
+      .slice(0, 12);
+
+    return res.json({
+      success: true,
+      disclaimer: 'Compatibility scores are rule-based recommendations only, not a guarantee.',
+      data: scored,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function saveSearchFilter(req, res, next) {
+  try {
+    const { name, filters } = req.body;
+    const saved = await prisma.savedSearch.create({
+      data: { userId: req.user.id, name, filters },
+    });
+    return res.status(201).json({ success: true, data: saved });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getSavedSearches(req, res, next) {
+  try {
+    const items = await prisma.savedSearch.findMany({
+      where: { userId: req.user.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    return res.json({ success: true, data: items });
+  } catch (err) {
+    return next(err);
+  }
+}
