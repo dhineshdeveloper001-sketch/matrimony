@@ -129,7 +129,7 @@ const clientDistDir = path.resolve(__dirname, '../../client/dist');
 const clientIndexPath = path.join(clientDistDir, 'index.html');
 if (env.nodeEnv === 'production' && fs.existsSync(clientIndexPath)) {
   app.use(express.static(clientDistDir));
-  app.get(/^(?!\/api\/|\/uploads\/).*/, (_req, res) => {
+  app.get(/^(?!\/api(?:\/|$)|\/uploads(?:\/|$)).*/, (_req, res) => {
     res.sendFile(clientIndexPath);
   });
 }
