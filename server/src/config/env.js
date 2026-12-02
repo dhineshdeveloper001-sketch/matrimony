@@ -8,24 +8,30 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 const nodeEnv = process.env.NODE_ENV || 'development';
-const configuredOrigins = (process.env.CORS_ORIGINS || process.env.CLIENT_URL || 'http://localhost:5173')
+const rawOrigins = [
+  process.env.CORS_ORIGINS || '',
+  process.env.CLIENT_URL || '',
+  process.env.RENDER_EXTERNAL_URL || '',
+  nodeEnv !== 'production' ? 'http://localhost:5173' : '',
+]
+  .join(',')
   .split(',')
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 const devOrigins = nodeEnv !== 'production' ? ['http://localhost:5173', 'http://localhost:5174'] : [];
 
 export const env = {
   nodeEnv,
   port: Number(process.env.PORT || 5000),
-  clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
-  allowedOrigins: Array.from(new Set([...configuredOrigins, ...devOrigins])),
+  clientUrl: (process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173').trim().replace(/\/+$/, ''),
+  allowedOrigins: Array.from(new Set([...rawOrigins, ...devOrigins])),
   databaseUrl: process.env.DATABASE_URL || '',
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET || 'dev_access_secret_change_in_production_32chars',
   jwtRefreshSecret: process.env.JWT_REFRESH_SECRET || 'dev_refresh_secret_change_in_production_32chars',
   jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
   cookieSecret: process.env.COOKIE_SECRET || 'dev_cookie_secret_change_in_production',
-  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim().replace(/^["']|["']$/g, ''),
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
