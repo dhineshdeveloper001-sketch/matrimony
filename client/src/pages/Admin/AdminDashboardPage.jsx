@@ -53,6 +53,23 @@ export default function AdminDashboardPage() {
             );
           })}
         </div>
+
+        {(s.testModePaymentsCount > 0 || s.testModeMembershipsCount > 0) && (
+          <Link
+            to="/admin/payments"
+            className="card-elegant p-4 flex flex-wrap items-center justify-between gap-3 border-amber-300/60 dark:border-amber-700/50"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 text-xs font-bold">
+                TEST MODE
+              </span>
+              <span className="text-[14px] text-[var(--text)]">
+                {s.testModeMembershipsCount ?? 0} active test-mode memberships ({s.testModePaymentsCount ?? 0} test-mode records, excluded from real revenue)
+              </span>
+            </div>
+            <span className="text-[13px] font-semibold text-[var(--primary)]">View Payments &rarr;</span>
+          </Link>
+        )}
       </div>
     </AdminLayout>
   );

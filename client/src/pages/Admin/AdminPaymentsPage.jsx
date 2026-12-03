@@ -45,6 +45,7 @@ export default function AdminPaymentsPage() {
             { label: 'All', value: '' },
             { label: 'Successful', value: 'SUCCESS' },
             { label: 'Manual Pending', value: 'MANUAL_VERIFICATION_PENDING' },
+            { label: 'Test Mode', value: 'TEST_MODE' },
             { label: 'Failed', value: 'FAILED' },
           ].map((tab) => (
             <button
@@ -79,13 +80,27 @@ export default function AdminPaymentsPage() {
                 <tr key={p.id}>
                   <td className="p-3.5 font-semibold text-violetDeep dark:text-white">{p.user?.fullName}</td>
                   <td className="p-3.5 font-bold">&#8377;{p.amountInr}</td>
-                  <td className="p-3.5">{p.paymentMethod}</td>
+                  <td className="p-3.5">
+                    {p.paymentMethod === 'TEST_MODE' ? (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 text-xs font-bold">
+                        TEST MODE
+                      </span>
+                    ) : (
+                      p.paymentMethod
+                    )}
+                  </td>
                   <td className="p-3.5 font-mono text-xs">{p.gatewayPaymentId || p.utrReference || p.gatewayOrderId || '-'}</td>
                   <td className="p-3.5">{new Date(p.createdAt).toLocaleDateString('en-IN')}</td>
                   <td className="p-3.5">
-                    <span className="px-2.5 py-1 rounded-full bg-lavenderSoft dark:bg-white/10 text-xs font-semibold">
-                      {p.status}
-                    </span>
+                    {p.status === 'TEST_MODE' ? (
+                      <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 text-xs font-bold">
+                        TEST MODE
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-full bg-lavenderSoft dark:bg-white/10 text-xs font-semibold">
+                        {p.status}
+                      </span>
+                    )}
                   </td>
                   <td className="p-3.5">
                     {p.status === 'MANUAL_VERIFICATION_PENDING' && (

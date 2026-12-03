@@ -6,6 +6,7 @@ import {
   verifyPayment,
   renewMembership,
   submitManualUpiPayment,
+  activateTestSubscription,
 } from '../controllers/membershipController.js';
 import { authenticate } from '../middlewares/auth.js';
 
@@ -22,5 +23,6 @@ router.post('/create-order', createOrder);
 router.post('/verify-payment', verifyPayment);
 router.post('/renew', renewMembership);
 router.post('/manual-upi', upload.single('receipt'), submitManualUpiPayment);
+router.post('/test-activate', activateTestSubscription);
 
 export default router;

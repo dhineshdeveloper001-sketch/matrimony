@@ -5,7 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import prisma from '../config/prisma.js';
 import { env } from '../config/env.js';
 import { ANNUAL_MEMBERSHIP } from '../constants/matrimony.js';
-import { ConflictError, ValidationError } from '../utils/errors.js';
+import { ConflictError, ForbiddenError, ValidationError } from '../utils/errors.js';
 import { createNotification, notifyAllAdmins } from './notificationService.js';
 
 function getRazorpayClient() {
@@ -338,4 +338,101 @@ export async function submitManualUpi({ userId, utrReference, receiptStoragePath
   });
 
   return tx;
+}
+
+/**
+ * Temporary Test Mode subscription activation.
+ * Only allowed when SUBSCRIPTION_TEST_MODE=true on the server.
+ * Records status=TEST_MODE and paymentMethod=TEST_MODE without fake UTR/transaction IDs.
+ */
+export async function activateTestModeSubscription({ userId }) {
+  if (!env.subscriptionTestMode) {
+    throw new ForbiddenError('Subscription test mode is currently disabled.');
+  }
+
+  const config = await getPaymentConfig();
+  const amountInr = Number(config.annualFeeInr || ANNUAL_MEMBERSHIP.AMOUNT_INR);
+  const durationDays = Number(config.durationDays || ANNUAL_MEMBERSHIP.DURATION_DAYS);
+  const durationMs = durationDays * 24 * 60 * 60 * 1000;
+  const now = new Date();
+  const idempotencyKey = `test_mode_${userId}_${Date.now()}_${uuidv4().slice(0, 8)}`;
+
+  const result = await prisma.$transaction(async (txClient) => {
+    const transaction = await txClient.paymentTransaction.create({
+      data: {
+        userId,
+        amountInr,
+        currency: 'INR',
+        paymentMethod: 'TEST_MODE',
+        gatewayOrderId: null,
+        gatewayPaymentId: null,
+        gatewaySignature: null,
+        utrReference: null,
+        idempotencyKey,
+        status: 'TEST_MODE',
+        paidAt: now,
+      },
+    });
+
+    const latestMembership = await txClient.membership.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const hasFutureExpiry =
+      latestMembership &&
+      latestMembership.status === 'ACTIVE' &&
+      latestMembership.expiryDate &&
+      latestMembership.expiryDate > now;
+
+    let membership;
+    if (hasFutureExpiry) {
+      const newExpiry = new Date(latestMembership.expiryDate.getTime() + durationMs);
+      membership = await txClient.membership.update({
+        where: { id: latestMembership.id },
+        data: {
+          planName: ANNUAL_MEMBERSHIP.PLAN_NAME,
+          amountInr,
+          expiryDate: newExpiry,
+          renewalDate: now,
+          status: 'ACTIVE',
+          isTestMode: true,
+          paymentId: transaction.id,
+        },
+      });
+    } else if (latestMembership && latestMembership.status !== 'EXPIRED') {
+      membership = await txClient.membership.update({
+        where: { id: latestMembership.id },
+        data: {
+          planName: ANNUAL_MEMBERSHIP.PLAN_NAME,
+          amountInr,
+          startDate: now,
+          expiryDate: new Date(now.getTime() + durationMs),
+          status: 'ACTIVE',
+          isTestMode: true,
+          paymentId: transaction.id,
+        },
+      });
+    } else {
+      membership = await txClient.membership.create({
+        data: {
+          userId,
+          planName: ANNUAL_MEMBERSHIP.PLAN_NAME,
+          amountInr,
+          startDate: now,
+          expiryDate: new Date(now.getTime() + durationMs),
+          status: 'ACTIVE',
+          isTestMode: true,
+          paymentId: transaction.id,
+        },
+      });
+    }
+
+    return { membership, transaction };
+  });
+
+  return {
+    ...result,
+    testMode: true,
+  };
 }

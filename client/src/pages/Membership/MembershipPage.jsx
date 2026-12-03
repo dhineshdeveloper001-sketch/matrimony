@@ -56,7 +56,28 @@ export default function MembershipPage() {
     }
   };
 
+  const isTestMode = Boolean(data?.paymentConfig?.subscriptionTestMode);
   const current = data?.currentMembership;
+
+  const handleSubscribeClick = async () => {
+    if (!isTestMode) {
+      setShowPayment(true);
+      return;
+    }
+    setError('');
+    setMessage('');
+    setSubmitting(true);
+    try {
+      const res = await api.post('/membership/test-activate');
+      setShowPayment(false);
+      setMessage(res.data?.message || 'Paid for Test Mode');
+      load();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Test mode activation failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <MemberLayout>
@@ -95,9 +116,21 @@ export default function MembershipPage() {
             </div>
             <div className="text-left sm:text-right">
               <p className="text-[13px] text-[var(--muted)]">Current Status</p>
-              <p className="font-semibold text-[16px] text-[var(--primary)]">
-                {current?.status?.replace('_', ' ') || 'PENDING PAYMENT'}
-              </p>
+              <div className="flex items-center sm:justify-end gap-2">
+                <p className="font-semibold text-[16px] text-[var(--primary)]">
+                  {current?.status?.replace('_', ' ') || 'PENDING PAYMENT'}
+                </p>
+                {(current?.isTestMode || current?.payment?.status === 'TEST_MODE') && (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                    TEST MODE
+                  </span>
+                )}
+              </div>
+              {current?.startDate && (
+                <p className="text-[13px] text-[var(--muted)] mt-0.5">
+                  Activated on {new Date(current.startDate).toLocaleDateString('en-IN')}
+                </p>
+              )}
               {current?.expiryDate && (
                 <p className="text-[13px] text-[var(--muted)] mt-0.5">
                   Expires on {new Date(current.expiryDate).toLocaleDateString('en-IN')}
@@ -123,16 +156,46 @@ export default function MembershipPage() {
 
           <button
             type="button"
-            onClick={() => setShowPayment(true)}
+            disabled={submitting}
+            onClick={handleSubscribeClick}
             className="btn-gold px-7 py-3.5"
           >
-            <QrCode className="w-4 h-4" />
-            {current?.status === 'ACTIVE' ? 'Renew Early' : 'Subscribe Now'}
+            {!isTestMode && <QrCode className="w-4 h-4" />}
+            {submitting
+              ? 'Activating...'
+              : current?.status === 'ACTIVE'
+              ? 'Renew Early'
+              : 'Subscribe Now'}
           </button>
+
+          {current?.status === 'ACTIVE' && (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 grid sm:grid-cols-3 gap-3 text-[13px]">
+              <div>
+                <p className="text-[var(--muted)]">Selected Plan</p>
+                <p className="font-semibold text-[var(--text)] mt-0.5">
+                  {current.planName || 'Christian Matrimony Annual Plan'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[var(--muted)]">
+                  {current.isTestMode ? 'Test Activation Date' : 'Activation Date'}
+                </p>
+                <p className="font-semibold text-[var(--text)] mt-0.5">
+                  {current.startDate ? new Date(current.startDate).toLocaleDateString('en-IN') : '-'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[var(--muted)]">Membership Expiry Date</p>
+                <p className="font-semibold text-[var(--text)] mt-0.5">
+                  {current.expiryDate ? new Date(current.expiryDate).toLocaleDateString('en-IN') : '-'}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* QR & Direct GPay Payment Section (opens on Subscribe Now) */}
-        {showPayment && (
+        {/* QR & Direct GPay Payment Section (only when test mode is disabled) */}
+        {!isTestMode && showPayment && (
           <div className="card-elegant p-6 sm:p-7 grid sm:grid-cols-2 gap-6 items-center">
             <div className="space-y-3 text-center sm:text-left">
               <p className="text-[14px] font-semibold text-violetPrimary dark:text-goldAccent flex items-center justify-center sm:justify-start gap-1.5">
@@ -145,7 +208,11 @@ export default function MembershipPage() {
               <img
                 src="/images/upi-qr.jpg"
                 alt="GPay UPI QR Code"
-                className="w-52 mx-auto sm:mx-0 rounded-2xl border border-lavenderSoft dark:border-white/15 shadow-sm"
+                width={208}
+                height={289}
+                className="w-52 h-auto mx-auto sm:mx-0 rounded-2xl border border-lavenderSoft dark:border-white/15 shadow-sm"
+                loading="lazy"
+                decoding="async"
               />
               <a
                 href={gpayDeepLink}

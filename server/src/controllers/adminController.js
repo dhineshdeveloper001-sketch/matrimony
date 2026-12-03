@@ -7,6 +7,122 @@ import { calculateAge } from '../utils/age.js';
 import { logAdminAction } from '../services/auditService.js';
 import { syncMembershipAfterPaymentAndApproval } from '../services/paymentService.js';
 import { createNotification } from '../services/notificationService.js';
+import { DEFAULT_MATCHING_WEIGHTS } from '../constants/matrimony.js';
+import { parsePositiveInt } from '../utils/query.js';
+
+const ALLOWED_SETTING_KEYS = new Set(['payment_config', 'matching_weights', 'website_content']);
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function csvCell(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function validatePaymentConfig(value) {
+  if (!isPlainObject(value)) {
+    throw new ValidationError('payment_config must be an object.');
+  }
+
+  const config = {};
+  for (const [field, [min, max]] of Object.entries({
+    annualFeeInr: [1, 1000000],
+    durationDays: [1, 3650],
+  })) {
+    if (value[field] !== undefined) {
+      const parsed = Number(value[field]);
+      if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+        throw new ValidationError(`${field} must be between ${min} and ${max}.`);
+      }
+      if (field === 'durationDays' && !Number.isInteger(parsed)) {
+        throw new ValidationError('durationDays must be a whole number.');
+      }
+      config[field] = parsed;
+    }
+  }
+
+  for (const field of ['razorpayEnabled', 'cashfreeEnabled', 'manualUpiEnabled']) {
+    if (value[field] !== undefined) {
+      if (typeof value[field] !== 'boolean') {
+        throw new ValidationError(`${field} must be true or false.`);
+      }
+      config[field] = value[field];
+    }
+  }
+
+  if (value.beneficiaryName !== undefined) {
+    if (
+      typeof value.beneficiaryName !== 'string' ||
+      value.beneficiaryName.trim().length < 2 ||
+      value.beneficiaryName.length > 120
+    ) {
+      throw new ValidationError('beneficiaryName must be 2–120 characters.');
+    }
+    config.beneficiaryName = value.beneficiaryName.trim();
+  }
+
+  if (value.upiId !== undefined) {
+    if (
+      typeof value.upiId !== 'string' ||
+      value.upiId.length > 120 ||
+      !/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9._-]{2,}$/.test(value.upiId)
+    ) {
+      throw new ValidationError('upiId must be a valid UPI ID.');
+    }
+    config.upiId = value.upiId;
+  }
+
+  if (Object.keys(config).length === 0) {
+    throw new ValidationError('payment_config must contain at least one setting.');
+  }
+  return config;
+}
+
+function validateMatchingWeights(value) {
+  if (!isPlainObject(value)) {
+    throw new ValidationError('matching_weights must be an object.');
+  }
+
+  const weights = {};
+  for (const key of Object.keys(DEFAULT_MATCHING_WEIGHTS)) {
+    if (value[key] === undefined) {
+      throw new ValidationError(`matching_weights.${key} is required.`);
+    }
+    const parsed = Number(value[key]);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+      throw new ValidationError(`matching_weights.${key} must be between 0 and 100.`);
+    }
+    weights[key] = parsed;
+  }
+
+  if (Object.keys(value).some((key) => !(key in DEFAULT_MATCHING_WEIGHTS))) {
+    throw new ValidationError('matching_weights contains an unsupported key.');
+  }
+  if (Object.values(weights).reduce((sum, weight) => sum + weight, 0) <= 0) {
+    throw new ValidationError('At least one matching weight must be greater than zero.');
+  }
+  return weights;
+}
+
+function validateWebsiteContent(value) {
+  if (!isPlainObject(value)) {
+    throw new ValidationError('website_content must be an object.');
+  }
+  if (JSON.stringify(value).length > 50000) {
+    throw new ValidationError('website_content is too large.');
+  }
+  return value;
+}
+
+function validateSettingValue(key, value) {
+  if (key === 'payment_config') return validatePaymentConfig(value);
+  if (key === 'matching_weights') return validateMatchingWeights(value);
+  if (key === 'website_content') return validateWebsiteContent(value);
+  throw new ValidationError('Unsupported setting key.');
+}
 
 export async function getDashboardAnalytics(req, res, next) {
   try {
@@ -23,6 +139,8 @@ export async function getDashboardAnalytics(req, res, next) {
       expiredMemberships,
       successfulPaymentsCount,
       pendingPaymentsCount,
+      testModePaymentsCount,
+      testModeMembershipsCount,
       monthlyPaymentsAgg,
       annualPaymentsAgg,
       denominationStats,
@@ -38,6 +156,8 @@ export async function getDashboardAnalytics(req, res, next) {
       prisma.paymentTransaction.count({
         where: { status: { in: ['CREATED', 'PENDING', 'MANUAL_VERIFICATION_PENDING'] } },
       }),
+      prisma.paymentTransaction.count({ where: { status: 'TEST_MODE' } }),
+      prisma.membership.count({ where: { isTestMode: true, status: 'ACTIVE', expiryDate: { gt: now } } }),
       prisma.paymentTransaction.aggregate({
         where: { status: 'SUCCESS', paidAt: { gte: startOfMonth } },
         _sum: { amountInr: true },
@@ -65,6 +185,8 @@ export async function getDashboardAnalytics(req, res, next) {
           expiredMemberships,
           successfulPaymentsCount,
           pendingPaymentsCount,
+          testModePaymentsCount,
+          testModeMembershipsCount,
           monthlyRevenueInr: monthlyPaymentsAgg._sum.amountInr || 0,
           annualRevenueInr: annualPaymentsAgg._sum.amountInr || 0,
           openReportsCount,
@@ -82,8 +204,8 @@ export async function getDashboardAnalytics(req, res, next) {
 
 export async function listMembers(req, res, next) {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit || 20)));
+    const page = parsePositiveInt(req.query.page, 1);
+    const limit = parsePositiveInt(req.query.limit, 20, 50);
     const skip = (page - 1) * limit;
     const { status, gender, denomination, district, search } = req.query;
 
@@ -456,8 +578,8 @@ export async function toggleSuspendMember(req, res, next) {
 export async function listPayments(req, res, next) {
   try {
     const { status } = req.query;
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit || 50)));
+    const page = parsePositiveInt(req.query.page, 1);
+    const limit = parsePositiveInt(req.query.limit, 50, 100);
     const skip = (page - 1) * limit;
 
     const payments = await prisma.paymentTransaction.findMany({
@@ -472,6 +594,18 @@ export async function listPayments(req, res, next) {
             email: true,
             profile: { select: { matrimonyId: true } },
           },
+        },
+        memberships: {
+          select: {
+            id: true,
+            planName: true,
+            startDate: true,
+            expiryDate: true,
+            status: true,
+            isTestMode: true,
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
         },
       },
     });
@@ -492,6 +626,10 @@ export async function verifyManualPayment(req, res, next) {
 
     if (!tx) {
       throw new NotFoundError('Payment transaction not found.');
+    }
+
+    if (tx.status === 'TEST_MODE' || tx.paymentMethod === 'TEST_MODE') {
+      throw new ValidationError('Test mode payments cannot be verified as real payments.');
     }
 
     const updated = await prisma.paymentTransaction.update({
@@ -557,7 +695,7 @@ export async function exportPaymentsCsv(req, res, next) {
       .map((p) =>
         [
           p.id,
-          `"${p.user.fullName.replace(/"/g, '""')}"`,
+          p.user.fullName,
           p.user.email,
           p.amountInr,
           p.paymentMethod,
@@ -565,7 +703,9 @@ export async function exportPaymentsCsv(req, res, next) {
           p.utrReference || '',
           p.status,
           p.paidAt ? p.paidAt.toISOString() : '',
-        ].join(',')
+        ]
+          .map(csvCell)
+          .join(',')
       )
       .join('\n');
 
@@ -579,8 +719,8 @@ export async function exportPaymentsCsv(req, res, next) {
 
 export async function getAuditLogs(req, res, next) {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit || 50)));
+    const page = parsePositiveInt(req.query.page, 1);
+    const limit = parsePositiveInt(req.query.limit, 50, 100);
     const skip = (page - 1) * limit;
 
     const logs = await prisma.adminAuditLog.findMany({
@@ -702,13 +842,14 @@ export async function getSystemSettings(req, res, next) {
 export async function updateSystemSetting(req, res, next) {
   try {
     const { key, value } = req.body;
-    if (!key || value === undefined) {
-      throw new ValidationError('Setting key and value are required.');
+    if (typeof key !== 'string' || !ALLOWED_SETTING_KEYS.has(key) || value === undefined) {
+      throw new ValidationError('A supported setting key and value are required.');
     }
+    const safeValue = validateSettingValue(key, value);
     const updated = await prisma.systemSetting.upsert({
       where: { key },
-      update: { value },
-      create: { key, value },
+      update: { value: safeValue },
+      create: { key, value: safeValue },
     });
     await logAdminAction({
       adminId: req.user.id,

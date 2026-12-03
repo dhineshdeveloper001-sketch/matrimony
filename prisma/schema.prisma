@@ -80,6 +80,7 @@ enum PaymentMethod {
   RAZORPAY
   CASHFREE
   MANUAL_UPI
+  TEST_MODE
 }
 
 enum PaymentStatus {
@@ -90,6 +91,7 @@ enum PaymentStatus {
   REFUNDED
   MANUAL_VERIFICATION_PENDING
   REJECTED
+  TEST_MODE
 }
 
 enum InterestStatus {
@@ -507,6 +509,7 @@ model Membership {
   expiryDate  DateTime?        @map("expiry_date")
   renewalDate DateTime?        @map("renewal_date")
   status      MembershipStatus @default(PENDING_PAYMENT)
+  isTestMode  Boolean          @default(false) @map("is_test_mode")
   paymentId   String?          @map("payment_id")
   createdAt   DateTime         @default(now()) @map("created_at")
   updatedAt   DateTime         @updatedAt @map("updated_at")

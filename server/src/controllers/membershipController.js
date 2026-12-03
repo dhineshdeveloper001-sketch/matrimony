@@ -1,7 +1,8 @@
 import prisma from '../config/prisma.js';
 import { env } from '../config/env.js';
-import { ValidationError } from '../utils/errors.js';
+import { ForbiddenError, ValidationError } from '../utils/errors.js';
 import {
+  activateTestModeSubscription,
   createMembershipOrder,
   generateChurchUpiQr,
   getPaymentConfig,
@@ -64,6 +65,7 @@ export async function getMyMembership(req, res, next) {
           durationDays: config.durationDays,
           razorpayEnabled: config.razorpayEnabled,
           manualUpiEnabled: config.manualUpiEnabled,
+          subscriptionTestMode: env.subscriptionTestMode,
         },
         manualUpiDetails,
       },
@@ -121,8 +123,10 @@ export async function verifyPayment(req, res, next) {
         });
         throw new ValidationError('Payment signature verification failed.');
       }
-    } else if (env.nodeEnv === 'production') {
-      throw new ValidationError('Razorpay gateway secret is not configured in production.');
+    } else if (env.nodeEnv === 'production' || !env.paymentSandboxEnabled) {
+      throw new ValidationError(
+        'Razorpay gateway secret is not configured. Payment verification is unavailable.'
+      );
     }
 
     const result = await processSuccessfulPayment({
@@ -160,6 +164,23 @@ export async function submitManualUpiPayment(req, res, next) {
       success: true,
       message: 'Manual UPI reference submitted. Your membership will be activated after Pastor/Admin verification.',
       data: tx,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function activateTestSubscription(req, res, next) {
+  try {
+    if (!env.subscriptionTestMode) {
+      throw new ForbiddenError('Subscription test mode is currently disabled.');
+    }
+
+    const result = await activateTestModeSubscription({ userId: req.user.id });
+    return res.status(201).json({
+      success: true,
+      message: 'Paid for Test Mode',
+      data: result,
     });
   } catch (err) {
     return next(err);

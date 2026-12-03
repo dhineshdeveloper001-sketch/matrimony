@@ -35,6 +35,10 @@ export const env = {
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+  // Payment signature bypass is allowed only when explicitly enabled outside production.
+  paymentSandboxEnabled:
+    process.env.PAYMENT_SANDBOX_ENABLED === 'true' || (process.env.NODE_ENV || 'development') === 'test',
+  subscriptionTestMode: process.env.SUBSCRIPTION_TEST_MODE === 'true',
   cashfreeAppId: process.env.CASHFREE_APP_ID || '',
   cashfreeSecretKey: process.env.CASHFREE_SECRET_KEY || '',
   cashfreeWebhookSecret: process.env.CASHFREE_WEBHOOK_SECRET || '',
