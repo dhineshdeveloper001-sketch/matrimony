@@ -2,6 +2,14 @@ import { ZodError } from 'zod';
 import { env } from '../config/env.js';
 
 export function errorHandler(err, req, res, _next) {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({
+      success: false,
+      code: 'INVALID_JSON',
+      message: 'Malformed JSON request body.',
+    });
+  }
+
   if (err instanceof ZodError) {
     return res.status(400).json({
       success: false,
