@@ -5,13 +5,14 @@ import {
   upsertMyProfile,
   submitProfile,
   getProfileById,
+  getProfileContact,
   uploadPhoto,
   deletePhoto,
   uploadVerificationDocument,
   exportMyData,
   deleteMyAccount,
 } from '../controllers/profileController.js';
-import { authenticate } from '../middlewares/auth.js';
+import { authenticate, requireActiveMembership } from '../middlewares/auth.js';
 import { validateBody } from '../middlewares/validate.js';
 import { submitProfileSchema } from '../validators/profileValidator.js';
 
@@ -34,6 +35,7 @@ router.delete('/photo/:id', deletePhoto);
 router.post('/upload-document', upload.single('file'), uploadVerificationDocument);
 router.get('/me/export', exportMyData);
 router.delete('/me', deleteMyAccount);
-router.get('/:id', getProfileById);
+router.get('/:id/contact', requireActiveMembership, getProfileContact);
+router.get('/:id', requireActiveMembership, getProfileById);
 
 export default router;

@@ -29,14 +29,30 @@ const mockPrisma = vi.hoisted(() => ({
     findMany: vi.fn().mockResolvedValue([]),
     count: vi.fn().mockResolvedValue(0),
   },
-  blockedUser: { findMany: vi.fn().mockResolvedValue([]) },
-  membership: { count: vi.fn().mockResolvedValue(0) },
+  blockedUser: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn() },
+  membership: {
+    count: vi.fn().mockResolvedValue(0),
+    findFirst: vi.fn().mockResolvedValue({
+      id: 'membership-1',
+      userId: 'member-1',
+      status: 'ACTIVE',
+      expiryDate: new Date(Date.now() + 86400000),
+    }),
+  },
   paymentTransaction: {
     count: vi.fn().mockResolvedValue(0),
     aggregate: vi.fn().mockResolvedValue({ _sum: { amountInr: 0 } }),
   },
   spiritualDetails: { groupBy: vi.fn().mockResolvedValue([]) },
   profileReport: { count: vi.fn().mockResolvedValue(0) },
+  interest: {
+    count: vi.fn().mockResolvedValue(0),
+    groupBy: vi.fn().mockResolvedValue([]),
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn(),
+  },
+  match: { findMany: vi.fn().mockResolvedValue([]) },
+  adminAuditLog: { create: vi.fn() },
 }));
 
 vi.mock('../src/config/env.js', () => ({ env: mockEnv }));

@@ -15,6 +15,12 @@ import {
 } from '../validators/profileValidator.js';
 import { saveProfilePhoto, savePrivateDocument, deleteProfilePhotoAsset } from '../services/uploadService.js';
 import { createNotification, notifyAllAdmins } from '../services/notificationService.js';
+import {
+  buildInterestState,
+  findInterestBetween,
+  isAcceptedConnection,
+} from '../services/interestService.js';
+import { logAdminAction } from '../services/auditService.js';
 
 function generateMatrimonyId() {
   const year = new Date().getFullYear();
@@ -386,8 +392,6 @@ export async function getProfileById(req, res, next) {
         user: {
           select: {
             id: true,
-            email: true,
-            phone: true,
             isEmailVerified: true,
             isPhoneVerified: true,
             isActive: true,
@@ -436,22 +440,14 @@ export async function getProfileById(req, res, next) {
       }
     }
 
-    // Check mutual match for contact sharing
-    let isMatched = false;
+    // Contact details are never included here. They are served only by the
+    // dedicated contact endpoint after an accepted connection is verified.
     let viewerProfile = null;
+    let interest = null;
     if (!isOwner && !isAdmin) {
       viewerProfile = await prisma.memberProfile.findUnique({ where: { userId: req.user.id } });
       if (viewerProfile) {
-        const match = await prisma.match.findFirst({
-          where: {
-            isActive: true,
-            OR: [
-              { memberAId: viewerProfile.id, memberBId: profile.id },
-              { memberAId: profile.id, memberBId: viewerProfile.id },
-            ],
-          },
-        });
-        isMatched = Boolean(match);
+        interest = await findInterestBetween(viewerProfile.id, profile.id);
       }
 
       await prisma.memberProfile.update({
@@ -464,30 +460,132 @@ export async function getProfileById(req, res, next) {
     const sanitizedSpiritual = profile.spiritualDetails
       ? {
           ...profile.spiritualDetails,
-          pastorContactPrivate: isOwner || isAdmin ? profile.spiritualDetails.pastorContactPrivate : undefined,
+          pastorContactPrivate:
+            isOwner || isAdmin ? profile.spiritualDetails.pastorContactPrivate : undefined,
         }
       : null;
 
-    const canSeeContact = isOwner || isAdmin || (isMatched && profile.showPhoneToMatches);
+    const isMatched = isAcceptedConnection(interest);
+    const interestState = buildInterestState(interest, viewerProfile?.id);
+    const contactAccess = isOwner
+      ? { canView: true, reason: 'OWNER' }
+      : isAdmin
+      ? { canView: true, reason: 'ADMIN' }
+      : isMatched
+      ? profile.showPhoneToMatches
+        ? { canView: true, reason: 'CONNECTED' }
+        : { canView: false, reason: 'NOT_SHARED' }
+      : { canView: false, reason: 'NOT_CONNECTED' };
+
+    const { user: profileUser, ...profileData } = profile;
 
     return res.json({
       success: true,
       data: {
-        ...profile,
+        ...profileData,
         age: calculateAge(profile.dateOfBirth),
         spiritualDetails: sanitizedSpiritual,
         isMatched,
+        interest: {
+          ...interestState,
+          canSendInterest: !isOwner && !isAdmin && interestState.canSendInterest,
+        },
+        contactAccess,
         badges: {
-          phoneVerified: profile.user.isPhoneVerified,
-          emailVerified: profile.user.isEmailVerified,
+          phoneVerified: profileUser.isPhoneVerified,
+          emailVerified: profileUser.isEmailVerified,
           pastorVerified: profile.isPastorVerified,
           idVerified: profile.isIdVerified,
           churchVerified: profile.isChurchVerified,
         },
-        contactDetails: canSeeContact
-          ? { email: profile.user.email, phone: profile.user.phone }
-          : null,
-        user: undefined,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getProfileContact(req, res, next) {
+  try {
+    const { id } = req.params;
+    const isAdmin = req.user.role === 'PASTOR_ADMIN';
+
+    const profile = await prisma.memberProfile.findFirst({
+      where: {
+        OR: [{ id }, { matrimonyId: id }],
+        deletedAt: null,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            phone: true,
+            isEmailVerified: true,
+            isPhoneVerified: true,
+            isActive: true,
+            isSuspended: true,
+            deletedAt: true,
+          },
+        },
+      },
+    });
+
+    if (!profile) {
+      throw new NotFoundError('Profile not found.');
+    }
+
+    const isOwner = profile.userId === req.user.id;
+
+    if (!isOwner && !isAdmin) {
+      if (
+        profile.profileStatus !== 'APPROVED' ||
+        profile.visibilityMode !== 'MEMBERS_ONLY' ||
+        profile.user.deletedAt ||
+        profile.user.isSuspended ||
+        !profile.user.isActive
+      ) {
+        throw new ForbiddenError('This profile is not currently available.');
+      }
+
+      const viewerProfile = await prisma.memberProfile.findUnique({
+        where: { userId: req.user.id },
+      });
+      const interest = viewerProfile
+        ? await findInterestBetween(viewerProfile.id, profile.id)
+        : null;
+
+      if (!isAcceptedConnection(interest)) {
+        throw new ForbiddenError(
+          'Contact details will be available after the interest request is accepted.'
+        );
+      }
+      if (!profile.showPhoneToMatches) {
+        throw new ForbiddenError(
+          'This member has chosen not to share contact details with matched members.'
+        );
+      }
+    }
+
+    if (isAdmin && !isOwner) {
+      await logAdminAction({
+        adminId: req.user.id,
+        action: 'MEMBER_CONTACT_VIEWED',
+        targetType: 'PROFILE',
+        targetId: profile.id,
+        details: { fields: ['email', 'phone'], matrimonyId: profile.matrimonyId },
+        ipAddress: req.ip,
+      });
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        phone: profile.user.phone || null,
+        email: profile.user.email || null,
+        isPhoneVerified: profile.user.isPhoneVerified,
+        isEmailVerified: profile.user.isEmailVerified,
+        sharedByPreference: isOwner || isAdmin ? true : Boolean(profile.showPhoneToMatches),
       },
     });
   } catch (err) {

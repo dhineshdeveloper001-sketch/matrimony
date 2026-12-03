@@ -408,6 +408,22 @@ export default function ProfileDetailPage() {
                 </button>
               </div>
 
+              {!canSend &&
+                !isPendingSent &&
+                !isPendingReceived &&
+                !isConnected &&
+                interest.retryAvailableAt && (
+                  <p className="mt-2 text-[12px] text-[var(--muted)]">
+                    A new request can be sent after{' '}
+                    {new Date(interest.retryAvailableAt).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                    .
+                  </p>
+                )}
+
               <div className="mt-2.5 flex flex-wrap gap-2">
                 <button
                   type="button"

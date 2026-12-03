@@ -4,8 +4,9 @@ import { DEFAULT_MATCHING_WEIGHTS } from '../constants/matrimony.js';
 import { computeCompatibilityScore } from '../services/matchingService.js';
 import { parseOptionalInt, parsePositiveInt } from '../utils/query.js';
 import { ValidationError } from '../utils/errors.js';
+import { buildInterestState } from '../services/interestService.js';
 
-function formatPublicCard(profile) {
+function formatPublicCard(profile, interest = null, viewerProfileId = null) {
   const primaryPhoto = profile.photos?.find((p) => p.isPrimary) || profile.photos?.[0];
   return {
     id: profile.id,
@@ -15,6 +16,7 @@ function formatPublicCard(profile) {
     age: calculateAge(profile.dateOfBirth),
     heightCm: profile.heightCm,
     maritalStatus: profile.maritalStatus,
+    currentLocation: profile.currentLocation,
     district: profile.district,
     state: profile.state,
     country: profile.country,
@@ -22,12 +24,44 @@ function formatPublicCard(profile) {
     profession: profile.careerDetails?.profession || '-',
     denomination: profile.spiritualDetails?.denominationName || '-',
     churchName: profile.spiritualDetails?.churchName || '-',
+    aboutMe: profile.aboutMe ? profile.aboutMe.slice(0, 180) : null,
     isPastorVerified: profile.isPastorVerified,
     isIdVerified: profile.isIdVerified,
     isChurchVerified: profile.isChurchVerified,
     photoUrl: primaryPhoto?.url || null,
     lastActiveAt: profile.lastActiveAt,
+    interest: buildInterestState(interest, viewerProfileId),
   };
+}
+
+async function getInterestMap(viewerUserId, profileIds) {
+  const myProfile = await prisma.memberProfile.findUnique({
+    where: { userId: viewerUserId },
+    select: { id: true },
+  });
+  if (!myProfile || !profileIds.length) {
+    return { myProfileId: myProfile?.id || null, map: new Map() };
+  }
+
+  const interests = await prisma.interest.findMany({
+    where: {
+      OR: [
+        { senderProfileId: myProfile.id, receiverProfileId: { in: profileIds } },
+        { receiverProfileId: myProfile.id, senderProfileId: { in: profileIds } },
+      ],
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  const map = new Map();
+  for (const interest of interests) {
+    const otherId =
+      interest.senderProfileId === myProfile.id
+        ? interest.receiverProfileId
+        : interest.senderProfileId;
+    if (!map.has(otherId)) map.set(otherId, interest);
+  }
+  return { myProfileId: myProfile.id, map };
 }
 
 export async function getFeaturedProfiles(req, res, next) {
@@ -37,9 +71,15 @@ export async function getFeaturedProfiles(req, res, next) {
         profileStatus: 'APPROVED',
         visibilityMode: 'MEMBERS_ONLY',
         deletedAt: null,
+        completionPercentage: { gte: 80 },
+        educationDetails: { isNot: null },
+        careerDetails: { isNot: null },
+        spiritualDetails: { isNot: null },
+        familyDetails: { isNot: null },
         user: {
           isActive: true,
           isSuspended: false,
+          deletedAt: null,
           memberships: {
             some: { status: 'ACTIVE', expiryDate: { gt: new Date() } },
           },
@@ -84,6 +124,7 @@ export async function searchProfiles(req, res, next) {
       maritalStatus,
       education,
       profession,
+      occupation,
       income,
       state,
       district,
@@ -102,6 +143,15 @@ export async function searchProfiles(req, res, next) {
     }
     if (minHeightValue !== null && maxHeightValue !== null && minHeightValue > maxHeightValue) {
       throw new ValidationError('minHeight cannot be greater than maxHeight.');
+    }
+    if (gender && !['MALE', 'FEMALE'].includes(gender)) {
+      throw new ValidationError('gender must be MALE or FEMALE.');
+    }
+    if (
+      maritalStatus &&
+      !['NEVER_MARRIED', 'DIVORCED', 'WIDOWED', 'OTHER'].includes(maritalStatus)
+    ) {
+      throw new ValidationError('Invalid marital status filter.');
     }
 
     const blockedRows = await prisma.blockedUser.findMany({
@@ -123,14 +173,24 @@ export async function searchProfiles(req, res, next) {
       dobFilter.gte = new Date(now.getFullYear() - maxAgeValue - 1, now.getMonth(), now.getDate());
     }
 
+    const professionFilter = profession || occupation;
+
     const where = {
       userId: { notIn: excludedUserIds },
       profileStatus: 'APPROVED',
       visibilityMode: 'MEMBERS_ONLY',
       deletedAt: null,
+      completionPercentage: { gte: 80 },
+      AND: [
+        { educationDetails: { isNot: null } },
+        { careerDetails: { isNot: null } },
+        { spiritualDetails: { isNot: null } },
+        { familyDetails: { isNot: null } },
+      ],
       user: {
         isActive: true,
         isSuspended: false,
+        deletedAt: null,
         memberships: { some: { status: 'ACTIVE', expiryDate: { gt: now } } },
       },
       ...(gender ? { gender } : {}),
@@ -151,10 +211,12 @@ export async function searchProfiles(req, res, next) {
       ...(education
         ? { educationDetails: { highestEducation: { contains: education, mode: 'insensitive' } } }
         : {}),
-      ...(profession || income
+      ...(professionFilter || income
         ? {
             careerDetails: {
-              ...(profession ? { profession: { contains: profession, mode: 'insensitive' } } : {}),
+              ...(professionFilter
+                ? { profession: { contains: professionFilter, mode: 'insensitive' } }
+                : {}),
               ...(income ? { annualIncomeRange: { contains: income, mode: 'insensitive' } } : {}),
             },
           }
@@ -194,10 +256,17 @@ export async function searchProfiles(req, res, next) {
       prisma.memberProfile.count({ where }),
     ]);
 
+    const { myProfileId, map: interestMap } = await getInterestMap(
+      req.user.id,
+      items.map((item) => item.id)
+    );
+
     return res.json({
       success: true,
       data: {
-        items: items.map(formatPublicCard),
+        items: items.map((item) =>
+          formatPublicCard(item, interestMap.get(item.id) || null, myProfileId)
+        ),
         pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
       },
     });
@@ -225,16 +294,34 @@ export async function getRecommendations(req, res, next) {
     const targetGender = myProfile.gender === 'MALE' ? 'FEMALE' : 'MALE';
     const now = new Date();
 
+    const blockedRows = await prisma.blockedUser.findMany({
+      where: {
+        OR: [{ blockerUserId: req.user.id }, { blockedUserId: req.user.id }],
+      },
+    });
+    const excludedUserIds = [
+      req.user.id,
+      ...blockedRows.map((block) =>
+        block.blockerUserId === req.user.id ? block.blockedUserId : block.blockerUserId
+      ),
+    ];
+
     const candidates = await prisma.memberProfile.findMany({
       where: {
-        userId: { not: req.user.id },
+        userId: { notIn: excludedUserIds },
         gender: targetGender,
         profileStatus: 'APPROVED',
         visibilityMode: 'MEMBERS_ONLY',
         deletedAt: null,
+        completionPercentage: { gte: 80 },
+        educationDetails: { isNot: null },
+        careerDetails: { isNot: null },
+        spiritualDetails: { isNot: null },
+        familyDetails: { isNot: null },
         user: {
           isActive: true,
           isSuspended: false,
+          deletedAt: null,
           memberships: { some: { status: 'ACTIVE', expiryDate: { gt: now } } },
         },
       },
@@ -254,9 +341,14 @@ export async function getRecommendations(req, res, next) {
       },
     });
 
+    const { map: interestMap } = await getInterestMap(
+      req.user.id,
+      candidates.map((candidate) => candidate.id)
+    );
+
     const scored = candidates
       .map((cand) => ({
-        ...formatPublicCard(cand),
+        ...formatPublicCard(cand, interestMap.get(cand.id) || null, myProfile.id),
         compatibilityScore: computeCompatibilityScore(myProfile, cand, weights),
       }))
       .sort((a, b) => b.compatibilityScore - a.compatibilityScore)

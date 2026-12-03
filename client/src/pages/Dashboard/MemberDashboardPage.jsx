@@ -1,11 +1,60 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CreditCard, Heart, CheckCircle2, ArrowRight } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock3,
+  CreditCard,
+  Heart,
+  Search,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 import MemberLayout from '../../layouts/MemberLayout';
 import ProfileCard from '../../components/ProfileCard';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+
+const PROFILE_STATUS_MESSAGES = {
+  DRAFT: {
+    title: 'Complete your profile',
+    body: 'Add your basic, education, spiritual, family, and partner preference details to submit for Pastor approval.',
+    action: 'Continue Profile',
+    to: '/register/wizard',
+  },
+  PENDING_PAYMENT: {
+    title: 'Membership payment pending',
+    body: 'Complete your annual membership to submit your profile for Pastor approval.',
+    action: 'View Membership',
+    to: '/membership',
+  },
+  PENDING_APPROVAL: {
+    title: 'Profile awaiting Pastor approval',
+    body: 'Your profile has been submitted. The Pastor will review it shortly. Recommendations and interests unlock after approval.',
+    action: 'View Membership',
+    to: '/membership',
+  },
+  CORRECTION_REQUESTED: {
+    title: 'Correction requested',
+    body: 'The Pastor has requested changes to your profile. Update the requested details and resubmit.',
+    action: 'Review Profile',
+    to: '/register/wizard',
+  },
+  APPROVED: null,
+  REJECTED: {
+    title: 'Profile not approved',
+    body: 'Please contact the Church Administrator for guidance before resubmitting.',
+    action: 'Account Settings',
+    to: '/settings',
+  },
+  SUSPENDED: {
+    title: 'Profile suspended',
+    body: 'Your profile is not visible to members. Please contact the Church Administrator.',
+    action: 'Account Settings',
+    to: '/settings',
+  },
+};
 
 export default function MemberDashboardPage() {
   const { user } = useAuth();
@@ -13,107 +62,270 @@ export default function MemberDashboardPage() {
   const [membership, setMembership] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
   const [newInterests, setNewInterests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState('');
+  const [sendingId, setSendingId] = useState(null);
 
-  useEffect(() => {
-    Promise.all([
-      api.get('/profiles/me').catch(() => ({ data: { data: null } })),
-      api.get('/membership').catch(() => ({ data: { data: null } })),
-      api.get('/search/recommendations').catch(() => ({ data: { data: [] } })),
-      api.get('/interests/received').catch(() => ({ data: { data: [] } })),
-    ]).then(([pRes, mRes, rRes, iRes]) => {
+  const load = async () => {
+    setLoading(true);
+    try {
+      const [pRes, mRes, rRes, iRes] = await Promise.all([
+        api.get('/profiles/me').catch(() => ({ data: { data: null } })),
+        api.get('/membership').catch(() => ({ data: { data: null } })),
+        api.get('/search/recommendations').catch(() => ({ data: { data: [] } })),
+        api.get('/interests/received').catch(() => ({ data: { data: [] } })),
+      ]);
       setProfile(pRes.data?.data || null);
       setMembership(mRes.data?.data?.currentMembership || null);
       setRecommendations(rRes.data?.data || []);
-      setNewInterests((iRes.data?.data || []).filter((i) => i.status === 'PENDING'));
-    });
+      setNewInterests((iRes.data?.data || []).filter((item) => item.status === 'PENDING'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
   }, []);
+
+  const updateRecommendation = (profileId, interest) => {
+    setRecommendations((current) =>
+      current.map((item) =>
+        item.id === profileId ? { ...item, interest: { ...item.interest, ...interest } } : item
+      )
+    );
+  };
+
+  const handleSendInterest = async (receiverProfileId) => {
+    setSendingId(receiverProfileId);
+    setFeedback('');
+    try {
+      const res = await api.post('/interests', { receiverProfileId });
+      updateRecommendation(receiverProfileId, {
+        ...(res.data?.data?.connection || {}),
+        status: 'PENDING',
+        direction: 'SENT',
+        canSendInterest: false,
+        canCancel: true,
+      });
+      setFeedback('Interest request sent successfully.');
+    } catch (err) {
+      setFeedback(err.response?.data?.message || 'Could not send interest.');
+    } finally {
+      setSendingId(null);
+    }
+  };
+
+  const handleCancelInterest = async (item) => {
+    if (!item?.interest?.interestId) return;
+    if (!window.confirm('Cancel this pending interest request?')) return;
+    setSendingId(item.id);
+    setFeedback('');
+    try {
+      await api.put(`/interests/${item.interest.interestId}/cancel`);
+      updateRecommendation(item.id, {
+        status: 'CANCELLED',
+        direction: 'SENT',
+        canSendInterest: true,
+        canCancel: false,
+      });
+      setFeedback('Interest request cancelled.');
+    } catch (err) {
+      setFeedback(err.response?.data?.message || 'Could not cancel the request.');
+    } finally {
+      setSendingId(null);
+    }
+  };
+
+  const profileStatus = profile?.profileStatus;
+  const statusMessage = PROFILE_STATUS_MESSAGES[profileStatus] || null;
+  const membershipActive = membership?.status === 'ACTIVE';
+  const hasRecommendationsAccess = membershipActive && profileStatus === 'APPROVED';
+
+  const emptyRecommendation = !hasRecommendationsAccess
+    ? profileStatus === 'PENDING_APPROVAL'
+      ? {
+          title: 'Your profile is awaiting Pastor approval.',
+          body: 'Recommendations and interest requests unlock as soon as your profile is approved.',
+          action: 'View Membership',
+          to: '/membership',
+        }
+      : profileStatus === 'PENDING_PAYMENT'
+      ? {
+          title: 'Membership payment is pending.',
+          body: 'Complete your annual membership to submit your profile for Pastor approval.',
+          action: 'View Membership',
+          to: '/membership',
+        }
+      : {
+          title: 'Complete your profile to unlock matches.',
+          body: 'A complete, approved profile with an active membership is required to browse matches.',
+          action: 'Continue Profile',
+          to: '/register/wizard',
+        }
+    : {
+        title: 'No recommendations right now.',
+        body: 'New Pastor-approved Christian profiles will appear here as they join. You can also refine your search.',
+        action: 'Find Matches',
+        to: '/search',
+      };
 
   return (
     <MemberLayout>
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="space-y-8"
+        className="space-y-6 sm:space-y-8"
       >
-        {/* Welcome Message */}
         <div>
-          <h1 className="font-heading text-[28px] sm:text-[34px] font-bold text-violetDeep dark:text-white">
-            Welcome, {user?.fullName}
+          <h1 className="font-heading text-[25px] sm:text-[34px] font-bold text-[var(--text)]">
+            Welcome, {user?.fullName?.split(' ')[0] || 'Member'}
           </h1>
-          <p className="text-[15px] text-textLightSecondary dark:text-textDarkSecondary mt-1">
-            Here is a simple overview of your profile, membership, and matches.
+          <p className="text-[13px] sm:text-[15px] text-[var(--muted)] mt-1">
+            A simple overview of your profile, membership, and Christian matches.
           </p>
         </div>
 
-        {/* 3 Essential Summary Cards */}
-        <div className="grid sm:grid-cols-3 gap-5">
-          <div className="card-elegant p-6">
-            <p className="text-[14px] text-textLightSecondary dark:text-textDarkSecondary flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-violetPrimary dark:text-goldAccent" /> Membership Status
+        {statusMessage && (
+          <div className="card-elegant p-4 sm:p-5 border-l-4 border-l-[var(--accent)]">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex items-start gap-3 flex-1">
+                <Clock3 className="w-5 h-5 text-[var(--accent)] shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-[14px] font-bold text-[var(--text)]">{statusMessage.title}</p>
+                  <p className="text-[13px] text-[var(--muted)] mt-0.5">{statusMessage.body}</p>
+                </div>
+              </div>
+              <Link to={statusMessage.to} className="btn-primary py-2.5 px-4 text-[13px] shrink-0">
+                {statusMessage.action}
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {feedback && (
+          <div role="status" className="p-3 rounded-xl bg-lavenderSoft dark:bg-white/10 text-[13px] font-medium text-[var(--text)]">
+            {feedback}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5">
+          <div className="card-elegant p-4 sm:p-5">
+            <p className="text-[12px] sm:text-[13px] text-[var(--muted)] flex items-center gap-2">
+              <CreditCard className="w-4 h-4 text-[var(--primary)] dark:text-[var(--accent)]" /> Membership
             </p>
-            <p className="font-heading text-xl font-bold text-violetDeep dark:text-white mt-2">
-              {membership?.status?.replace('_', ' ') || 'PENDING PAYMENT'}
+            <p className="font-heading text-[18px] sm:text-xl font-bold text-[var(--text)] mt-1.5">
+              {membership?.status?.replaceAll('_', ' ') || 'PENDING PAYMENT'}
             </p>
-            <Link to="/membership" className="inline-flex items-center gap-1 text-[14px] font-semibold text-violetPrimary dark:text-goldAccent mt-3 hover:underline">
-              {membership?.status === 'ACTIVE' ? 'View Plan' : 'Subscribe Now'} <ArrowRight className="w-4 h-4" />
+            {membership?.isTestMode && (
+              <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300 mt-1">
+                TEST MODE — not a verified payment
+              </p>
+            )}
+            <Link
+              to="/membership"
+              className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--primary)] dark:text-[var(--accent)] mt-2.5 hover:underline"
+            >
+              {membershipActive ? 'View Plan' : 'Subscribe Now'} <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="card-elegant p-6">
-            <p className="text-[14px] text-textLightSecondary dark:text-textDarkSecondary flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-violetPrimary dark:text-goldAccent" /> Profile Completion
+          <div className="card-elegant p-4 sm:p-5">
+            <p className="text-[12px] sm:text-[13px] text-[var(--muted)] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[var(--primary)] dark:text-[var(--accent)]" /> Profile Completion
             </p>
-            <p className="font-heading text-2xl font-bold text-violetDeep dark:text-white mt-2">
+            <p className="font-heading text-[22px] sm:text-2xl font-bold text-[var(--text)] mt-1.5">
               {profile?.completionPercentage || 0}%
             </p>
-            <div className="w-full h-2.5 bg-lavenderSoft dark:bg-white/10 rounded-full mt-3 overflow-hidden">
+            <div className="w-full h-2 bg-[var(--primary-soft)] dark:bg-white/10 rounded-full mt-2.5 overflow-hidden">
               <div
-                className="h-full bg-violetPrimary rounded-full transition-all"
+                className="h-full bg-[var(--primary)] rounded-full transition-all"
                 style={{ width: `${profile?.completionPercentage || 0}%` }}
               />
             </div>
+            {profileStatus && (
+              <p className="text-[11px] font-semibold text-[var(--muted)] mt-1.5">
+                Status: {profileStatus.replaceAll('_', ' ')}
+              </p>
+            )}
           </div>
 
-          <div className="card-elegant p-6">
-            <p className="text-[14px] text-textLightSecondary dark:text-textDarkSecondary flex items-center gap-2">
-              <Heart className="w-4 h-4 text-violetPrimary dark:text-goldAccent" /> New Interests
+          <div className="card-elegant p-4 sm:p-5 xs:col-span-2 sm:col-span-1">
+            <p className="text-[12px] sm:text-[13px] text-[var(--muted)] flex items-center gap-2">
+              <Heart className="w-4 h-4 text-[var(--primary)] dark:text-[var(--accent)]" /> New Interests
             </p>
-            <p className="font-heading text-2xl font-bold text-violetDeep dark:text-white mt-2">
+            <p className="font-heading text-[22px] sm:text-2xl font-bold text-[var(--text)] mt-1.5">
               {newInterests.length}
             </p>
-            <Link to="/interests/received" className="inline-flex items-center gap-1 text-[14px] font-semibold text-violetPrimary dark:text-goldAccent mt-3 hover:underline">
-              View Interests <ArrowRight className="w-4 h-4" />
+            <Link
+              to="/interests/received"
+              className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--primary)] dark:text-[var(--accent)] mt-2.5 hover:underline"
+            >
+              View Interests <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
 
-        {/* Recommended Matches */}
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-heading text-[22px] sm:text-[24px] font-bold text-violetDeep dark:text-white">
-              Recommended Matches
-            </h2>
-            <Link to="/search" className="text-[14px] font-semibold text-violetPrimary dark:text-goldAccent hover:underline">
-              Find All Matches &rarr;
+        <div className="card-elegant p-4 sm:p-5">
+          <h2 className="font-heading text-[17px] font-bold text-[var(--text)] mb-3">Quick Actions</h2>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <Link to="/search" className="tap-target inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-[13px] font-semibold px-3 py-3 hover:bg-[var(--primary-dark)] hover:text-white transition">
+              <Search className="w-4 h-4" /> Find Matches
+            </Link>
+            <Link to="/interests/received" className="tap-target inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] text-[var(--text)] text-[13px] font-semibold px-3 py-3 hover:bg-[var(--primary-soft)] dark:hover:bg-white/10 transition">
+              <Heart className="w-4 h-4" /> Interests
+            </Link>
+            <Link to="/my-profile" className="tap-target inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] text-[var(--text)] text-[13px] font-semibold px-3 py-3 hover:bg-[var(--primary-soft)] dark:hover:bg-white/10 transition">
+              <User className="w-4 h-4" /> My Profile
+            </Link>
+            <Link to="/membership" className="tap-target inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] text-[var(--text)] text-[13px] font-semibold px-3 py-3 hover:bg-[var(--primary-soft)] dark:hover:bg-white/10 transition">
+              <ShieldCheck className="w-4 h-4" /> Membership
             </Link>
           </div>
-          {recommendations.length > 0 ? (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h2 className="font-heading text-[20px] sm:text-[24px] font-bold text-[var(--text)]">
+              Recommended Matches
+            </h2>
+            <Link to="/search" className="text-[13px] font-semibold text-[var(--primary)] dark:text-[var(--accent)] hover:underline whitespace-nowrap">
+              View all &rarr;
+            </Link>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map((item) => (
+                <div key={item} className="card-elegant overflow-hidden">
+                  <div className="aspect-[4/3] skeleton-shimmer" />
+                  <div className="p-3.5 space-y-2.5">
+                    <div className="h-4 w-2/3 rounded skeleton-shimmer" />
+                    <div className="h-3 w-full rounded skeleton-shimmer" />
+                    <div className="h-9 w-full rounded-xl skeleton-shimmer" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : recommendations.length > 0 ? (
+            <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-3 gap-4">
               {recommendations.slice(0, 6).map((item) => (
                 <ProfileCard
                   key={item.id}
                   profile={item}
                   compatibilityScore={item.compatibilityScore}
+                  onSendInterest={handleSendInterest}
+                  onCancelInterest={handleCancelInterest}
+                  sendingInterest={sendingId === item.id}
                 />
               ))}
             </div>
           ) : (
-            <div className="card-elegant p-8 text-center">
-              <p className="text-[15px] text-textLightSecondary dark:text-textDarkSecondary">
-                Complete your profile to see recommended Christian matches.
-              </p>
-              <Link to="/register/wizard" className="btn-primary mt-4">
-                Complete My Profile
+            <div className="card-elegant p-6 sm:p-8 text-center">
+              <p className="text-[15px] font-semibold text-[var(--text)]">{emptyRecommendation.title}</p>
+              <p className="text-[13px] text-[var(--muted)] mt-1 max-w-md mx-auto">{emptyRecommendation.body}</p>
+              <Link to={emptyRecommendation.to} className="btn-primary mt-4">
+                {emptyRecommendation.action}
               </Link>
             </div>
           )}

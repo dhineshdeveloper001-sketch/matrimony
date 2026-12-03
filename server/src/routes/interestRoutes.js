@@ -4,6 +4,7 @@ import {
   getReceivedInterests,
   getSentInterests,
   respondToInterest,
+  cancelInterest,
   getMatches,
   toggleShortlist,
   getShortlists,
@@ -14,12 +15,13 @@ import { authenticate, requireActiveMembership } from '../middlewares/auth.js';
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authenticate, requireActiveMembership);
 
-router.post('/', requireActiveMembership, sendInterest);
+router.post('/', sendInterest);
 router.get('/received', getReceivedInterests);
 router.get('/sent', getSentInterests);
 router.put('/:id/respond', respondToInterest);
+router.put('/:id/cancel', cancelInterest);
 router.get('/matches', getMatches);
 router.post('/shortlist', toggleShortlist);
 router.get('/shortlist', getShortlists);

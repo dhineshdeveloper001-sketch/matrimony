@@ -98,6 +98,7 @@ enum InterestStatus {
   PENDING
   ACCEPTED
   REJECTED
+  CANCELLED
   IGNORED
   WITHDRAWN
 }
@@ -569,6 +570,8 @@ model Interest {
 
   @@unique([senderProfileId, receiverProfileId])
   @@index([receiverProfileId, status])
+  @@index([senderProfileId, status])
+  @@index([status, createdAt])
   @@map("interests")
 }
 

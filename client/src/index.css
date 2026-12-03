@@ -248,3 +248,97 @@
   color: var(--text);
   @apply block text-[14px] font-medium mb-1.5;
 }
+
+/* Mobile-first safety rails */
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+@media (max-width: 767px) {
+  /* 16px prevents iOS Safari from zooming when a form control is focused. */
+  .input-field,
+  select,
+  textarea,
+  input {
+    font-size: 16px;
+  }
+}
+
+.tap-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.mobile-sheet {
+  @apply w-full rounded-t-3xl sm:rounded-2xl;
+  max-height: min(88vh, 720px);
+  overflow-y: auto;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--primary-soft) 25%,
+    color-mix(in srgb, var(--primary-soft) 55%, var(--surface)) 37%,
+    var(--primary-soft) 63%
+  );
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.4s ease infinite;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Mobile dialog: bottom sheet feel without breaking desktop modals. */
+@media (max-width: 639px) {
+  .dialog-sheet {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .dialog-sheet > * {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}

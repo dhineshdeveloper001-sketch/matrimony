@@ -135,12 +135,21 @@ export async function getDashboardAnalytics(req, res, next) {
       totalBrides,
       totalGrooms,
       pendingApprovals,
+      activeProfiles,
       activeMemberships,
+      realActiveMemberships,
       expiredMemberships,
       successfulPaymentsCount,
       pendingPaymentsCount,
       testModePaymentsCount,
       testModeMembershipsCount,
+      totalInterestRequests,
+      pendingInterests,
+      acceptedInterests,
+      rejectedInterests,
+      cancelledInterests,
+      interestRequestsLast7Days,
+      interestSenderGroups,
       monthlyPaymentsAgg,
       annualPaymentsAgg,
       denominationStats,
@@ -150,7 +159,23 @@ export async function getDashboardAnalytics(req, res, next) {
       prisma.memberProfile.count({ where: { gender: 'FEMALE', deletedAt: null } }),
       prisma.memberProfile.count({ where: { gender: 'MALE', deletedAt: null } }),
       prisma.memberProfile.count({ where: { profileStatus: 'PENDING_APPROVAL', deletedAt: null } }),
+      prisma.memberProfile.count({
+        where: {
+          profileStatus: 'APPROVED',
+          visibilityMode: 'MEMBERS_ONLY',
+          deletedAt: null,
+          user: {
+            isActive: true,
+            isSuspended: false,
+            deletedAt: null,
+            memberships: { some: { status: 'ACTIVE', expiryDate: { gt: now } } },
+          },
+        },
+      }),
       prisma.membership.count({ where: { status: 'ACTIVE', expiryDate: { gt: now } } }),
+      prisma.membership.count({
+        where: { isTestMode: false, status: 'ACTIVE', expiryDate: { gt: now } },
+      }),
       prisma.membership.count({ where: { status: 'EXPIRED' } }),
       prisma.paymentTransaction.count({ where: { status: 'SUCCESS' } }),
       prisma.paymentTransaction.count({
@@ -158,6 +183,20 @@ export async function getDashboardAnalytics(req, res, next) {
       }),
       prisma.paymentTransaction.count({ where: { status: 'TEST_MODE' } }),
       prisma.membership.count({ where: { isTestMode: true, status: 'ACTIVE', expiryDate: { gt: now } } }),
+      prisma.interest.count(),
+      prisma.interest.count({ where: { status: 'PENDING' } }),
+      prisma.interest.count({ where: { status: 'ACCEPTED' } }),
+      prisma.interest.count({ where: { status: 'REJECTED' } }),
+      prisma.interest.count({ where: { status: 'CANCELLED' } }),
+      prisma.interest.count({
+        where: { createdAt: { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) } },
+      }),
+      prisma.interest.groupBy({
+        by: ['senderProfileId'],
+        _count: { _all: true },
+        orderBy: { _count: { senderProfileId: 'desc' } },
+        take: 5,
+      }),
       prisma.paymentTransaction.aggregate({
         where: { status: 'SUCCESS', paidAt: { gte: startOfMonth } },
         _sum: { amountInr: true },
@@ -173,6 +212,14 @@ export async function getDashboardAnalytics(req, res, next) {
       prisma.profileReport.count({ where: { status: 'OPEN' } }),
     ]);
 
+    const senderProfiles = interestSenderGroups.length
+      ? await prisma.memberProfile.findMany({
+          where: { id: { in: interestSenderGroups.map((row) => row.senderProfileId) } },
+          select: { id: true, displayName: true, matrimonyId: true },
+        })
+      : [];
+    const senderProfileMap = new Map(senderProfiles.map((profile) => [profile.id, profile]));
+
     return res.json({
       success: true,
       data: {
@@ -181,12 +228,21 @@ export async function getDashboardAnalytics(req, res, next) {
           totalBrides,
           totalGrooms,
           pendingApprovals,
+          activeProfiles,
           activeMemberships,
+          realActiveMemberships,
           expiredMemberships,
           successfulPaymentsCount,
+          realVerifiedPaymentsCount: successfulPaymentsCount,
           pendingPaymentsCount,
           testModePaymentsCount,
           testModeMembershipsCount,
+          totalInterestRequests,
+          pendingInterests,
+          acceptedInterests,
+          rejectedInterests,
+          cancelledInterests,
+          interestRequestsLast7Days,
           monthlyRevenueInr: monthlyPaymentsAgg._sum.amountInr || 0,
           annualRevenueInr: annualPaymentsAgg._sum.amountInr || 0,
           openReportsCount,
@@ -195,6 +251,17 @@ export async function getDashboardAnalytics(req, res, next) {
           denomination: d.denominationName,
           count: d._count._all,
         })),
+        interestActivity: {
+          topSenders: interestSenderGroups.map((row) => {
+            const sender = senderProfileMap.get(row.senderProfileId);
+            return {
+              profileId: row.senderProfileId,
+              displayName: sender?.displayName || 'Member',
+              matrimonyId: sender?.matrimonyId || null,
+              sentCount: row._count._all,
+            };
+          }),
+        },
       },
     });
   } catch (err) {
@@ -238,7 +305,6 @@ export async function listMembers(req, res, next) {
             select: {
               id: true,
               email: true,
-              phone: true,
               isSuspended: true,
               memberships: { orderBy: { createdAt: 'desc' }, take: 1 },
               paymentTransactions: { orderBy: { createdAt: 'desc' }, take: 1 },
@@ -321,6 +387,15 @@ export async function getMemberVerificationDetail(req, res, next) {
       throw new NotFoundError('Member profile not found.');
     }
 
+    await logAdminAction({
+      adminId: req.user.id,
+      action: 'MEMBER_CONTACT_VIEWED',
+      targetType: 'PROFILE',
+      targetId: profile.id,
+      details: { fields: ['email', 'phone'], matrimonyId: profile.matrimonyId },
+      ipAddress: req.ip,
+    });
+
     return res.json({
       success: true,
       data: {
@@ -349,6 +424,15 @@ export async function downloadPrivateDocument(req, res, next) {
       throw new ForbiddenError('Invalid document path.');
     }
     const fileBuffer = await fs.readFile(filePath);
+
+    await logAdminAction({
+      adminId: req.user.id,
+      action: 'VERIFICATION_DOCUMENT_VIEWED',
+      targetType: 'PROFILE',
+      targetId: doc.profileId,
+      details: { documentId: doc.id, documentType: doc.documentType },
+      ipAddress: req.ip,
+    });
 
     res.setHeader('Content-Type', doc.mimeType);
     res.setHeader('Content-Disposition', `inline; filename="${doc.fileName}"`);
@@ -699,7 +783,7 @@ export async function exportPaymentsCsv(req, res, next) {
     const payments = await prisma.paymentTransaction.findMany({
       orderBy: { createdAt: 'desc' },
       include: {
-        user: { select: { fullName: true, email: true, phone: true } },
+        user: { select: { fullName: true, email: true } },
       },
     });
 

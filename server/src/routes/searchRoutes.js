@@ -6,14 +6,14 @@ import {
   saveSearchFilter,
   getSavedSearches,
 } from '../controllers/searchController.js';
-import { authenticate } from '../middlewares/auth.js';
+import { authenticate, requireActiveMembership } from '../middlewares/auth.js';
 
 const router = Router();
 
 router.get('/featured', getFeaturedProfiles);
-router.get('/', authenticate, searchProfiles);
-router.get('/recommendations', authenticate, getRecommendations);
-router.get('/saved', authenticate, getSavedSearches);
-router.post('/saved', authenticate, saveSearchFilter);
+router.get('/', authenticate, requireActiveMembership, searchProfiles);
+router.get('/recommendations', authenticate, requireActiveMembership, getRecommendations);
+router.get('/saved', authenticate, requireActiveMembership, getSavedSearches);
+router.post('/saved', authenticate, requireActiveMembership, saveSearchFilter);
 
 export default router;
