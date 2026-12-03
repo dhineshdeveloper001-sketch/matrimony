@@ -379,6 +379,14 @@ export async function activateTestModeSubscription({ userId }) {
       orderBy: { createdAt: 'desc' },
     });
 
+    const profile = await txClient.memberProfile.findUnique({ where: { userId } });
+    if (profile && profile.profileStatus === 'PENDING_PAYMENT') {
+      await txClient.memberProfile.update({
+        where: { id: profile.id },
+        data: { profileStatus: 'PENDING_APPROVAL' },
+      });
+    }
+
     const hasFutureExpiry =
       latestMembership &&
       latestMembership.status === 'ACTIVE' &&
