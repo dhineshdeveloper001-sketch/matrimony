@@ -122,14 +122,14 @@ export default function LandingPage() {
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5 }}
-            className="rounded-3xl overflow-hidden border-4 border-white dark:border-darkCard shadow-lg"
+            className="w-full max-w-md mx-auto lg:ml-auto rounded-3xl overflow-hidden border-4 border-white dark:border-darkCard shadow-lg"
           >
             <img
               src="/images/hero-couple.jpg"
               alt="Christian wedding couple praying together in church"
               fetchPriority="high"
               decoding="async"
-              className="w-full h-[320px] sm:h-[420px] object-cover object-top"
+              className="w-full aspect-[4/5] max-h-[480px] object-cover object-[50%_25%]"
             />
           </motion.div>
         </div>
