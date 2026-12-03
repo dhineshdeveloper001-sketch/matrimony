@@ -15,7 +15,7 @@ export function errorHandler(err, req, res, _next) {
       success: false,
       code: 'VALIDATION_ERROR',
       message: 'Invalid request data',
-      errors: err.errors.map((e) => ({
+      errors: err.issues.map((e) => ({
         field: e.path.join('.'),
         message: e.message,
       })),

@@ -59,3 +59,7 @@ services:
         sync: false
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
+      - key: PAYMENT_SANDBOX_ENABLED
+        value: "false"
+      - key: SUBSCRIPTION_TEST_MODE
+        value: "false"

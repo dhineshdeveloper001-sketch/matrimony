@@ -385,6 +385,9 @@ export async function getProfileById(req, res, next) {
             phone: true,
             isEmailVerified: true,
             isPhoneVerified: true,
+            isActive: true,
+            isSuspended: true,
+            deletedAt: true,
           },
         },
         educationDetails: true,
@@ -401,7 +404,15 @@ export async function getProfileById(req, res, next) {
     }
 
     const isOwner = profile.userId === req.user.id;
-    if (!isOwner && !isAdmin && profile.profileStatus !== 'APPROVED') {
+    if (
+      !isOwner &&
+      !isAdmin &&
+      (profile.profileStatus !== 'APPROVED' ||
+        profile.visibilityMode !== 'MEMBERS_ONLY' ||
+        profile.user.deletedAt ||
+        profile.user.isSuspended ||
+        !profile.user.isActive)
+    ) {
       throw new ForbiddenError('This profile is not currently available.');
     }
 

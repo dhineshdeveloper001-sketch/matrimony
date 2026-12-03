@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 
 export const PALETTES = {
   lavender: {
@@ -357,51 +357,72 @@ export const PALETTES = {
 
 export const MOOD_PALETTES = Object.values(PALETTES);
 
+function readStoredPalette() {
+  try {
+    const saved = localStorage.getItem('sacredvows-theme');
+    return saved && PALETTES[saved] ? saved : 'lavender';
+  } catch {
+    return 'lavender';
+  }
+}
+
+function readStoredTheme() {
+  try {
+    const savedMode = localStorage.getItem('sacredvows-mode');
+    if (savedMode === 'light' || savedMode === 'dark') return savedMode;
+  } catch {
+    // Fall through to the OS preference.
+  }
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return 'light';
+}
+
+function applyThemeVariables(palette, theme) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const activeSet = (PALETTES[palette] || PALETTES.lavender)[theme];
+  Object.entries(activeSet).forEach(([cssVar, val]) => {
+    root.style.setProperty(cssVar, val);
+  });
+  root.setAttribute('data-palette', palette);
+  root.setAttribute('data-mode', theme);
+  root.classList.toggle('dark', theme === 'dark');
+}
+
+// Apply the stored theme before React renders to avoid a light-to-dark text/card flash.
+const initialPalette = readStoredPalette();
+const initialTheme = readStoredTheme();
+applyThemeVariables(initialPalette, initialTheme);
+
 const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
-  const [palette, setPalette] = useState(() => {
-    const saved = localStorage.getItem('sacredvows-theme');
-    return saved && PALETTES[saved] ? saved : 'lavender';
-  });
-
-  const [theme, setTheme] = useState(() => {
-    const savedMode = localStorage.getItem('sacredvows-mode');
-    if (savedMode === 'light' || savedMode === 'dark') return savedMode;
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-    return 'light';
-  });
+  const [palette, setPalette] = useState(initialPalette);
+  const [theme, setTheme] = useState(initialTheme);
 
   useEffect(() => {
-    const root = document.documentElement;
-    const activeSet = (PALETTES[palette] || PALETTES.lavender)[theme];
-    Object.entries(activeSet).forEach(([cssVar, val]) => {
-      root.style.setProperty(cssVar, val);
-    });
-
-    root.setAttribute('data-palette', palette);
-    root.setAttribute('data-mode', theme);
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
+    applyThemeVariables(palette, theme);
+    try {
+      localStorage.setItem('sacredvows-theme', palette);
+      localStorage.setItem('sacredvows-mode', theme);
+    } catch {
+      // Storage may be unavailable in private browsing; the in-memory theme still works.
     }
-
-    localStorage.setItem('sacredvows-theme', palette);
-    localStorage.setItem('sacredvows-mode', theme);
   }, [palette, theme]);
 
-  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-
-  return (
-    <ThemeContext.Provider
-      value={{ palette, setPalette, theme, setTheme, toggleTheme, palettes: MOOD_PALETTES }}
-    >
-      {children}
-    </ThemeContext.Provider>
+  const toggleTheme = useCallback(
+    () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark')),
+    []
   );
+
+  const value = useMemo(
+    () => ({ palette, setPalette, theme, setTheme, toggleTheme, palettes: MOOD_PALETTES }),
+    [palette, theme, toggleTheme]
+  );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

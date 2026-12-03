@@ -1,15 +1,10 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Heart, MapPin, Briefcase, GraduationCap, Church, ShieldCheck } from 'lucide-react';
+import { optimizeCloudinaryUrl } from '../utils/image';
 
-function optimizeImageUrl(url) {
-  if (!url || !url.includes('res.cloudinary.com') || url.includes('f_auto')) {
-    return url;
-  }
-  return url.replace('/upload/', '/upload/f_auto,q_auto,w_600/');
-}
-
-export default function ProfileCard({
+function ProfileCard({
   profile,
   onSendInterest,
   showActions = true,
@@ -24,12 +19,14 @@ export default function ProfileCard({
       <div className="relative h-60 bg-lavenderSoft/60 dark:bg-[#1C1427] overflow-hidden">
         {profile.photoUrl ? (
           <img
-            src={optimizeImageUrl(profile.photoUrl)}
+            src={optimizeCloudinaryUrl(profile.photoUrl, 600)}
             alt={profile.displayName}
             width={400}
             height={240}
             className="w-full h-full object-cover"
             loading="lazy"
+            decoding="async"
+            fetchPriority="low"
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-textLightSecondary dark:text-textDarkSecondary">
@@ -111,3 +108,5 @@ export default function ProfileCard({
     </motion.div>
   );
 }
+
+export default memo(ProfileCard);

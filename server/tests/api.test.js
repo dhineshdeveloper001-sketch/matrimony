@@ -14,12 +14,14 @@ const mockPrisma = vi.hoisted(() => ({
   otpVerification: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
   notification: { create: vi.fn() },
   memberProfile: {
+    findFirst: vi.fn(),
     findUnique: vi.fn(),
     findMany: vi.fn().mockResolvedValue([]),
     count: vi.fn().mockResolvedValue(0),
   },
   paymentTransaction: {
     findUnique: vi.fn(),
+    findMany: vi.fn(),
     update: vi.fn(),
   },
   membership: {
@@ -27,7 +29,8 @@ const mockPrisma = vi.hoisted(() => ({
     update: vi.fn(),
     create: vi.fn(),
   },
-  systemSetting: { findUnique: vi.fn() },
+  blockedUser: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn() },
+  systemSetting: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
   $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]),
   $transaction: vi.fn((ops) => Promise.all(ops)),
 }));
@@ -79,6 +82,156 @@ describe('API Integration & Security Tests', () => {
       .set('Authorization', `Bearer ${token}`);
 
     expect(res.status).toBe(403);
+  });
+
+  it('rejects invalid numeric search filters instead of passing NaN to Prisma', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      email: 'member@example.com',
+      phone: '+919876543210',
+      fullName: 'Member User',
+      role: 'MEMBER',
+      isActive: true,
+      isSuspended: false,
+      deletedAt: null,
+    });
+
+    const token = signAccessToken({ sub: 'user-1', role: 'MEMBER' });
+    const res = await request(app)
+      .get('/api/search?minAge=not-a-number')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('VALIDATION_ERROR');
+    expect(mockPrisma.blockedUser.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsupported admin setting keys', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      email: 'admin@example.com',
+      phone: '+919876543212',
+      fullName: 'Admin User',
+      role: 'PASTOR_ADMIN',
+      isActive: true,
+      isSuspended: false,
+      deletedAt: null,
+    });
+
+    const token = signAccessToken({ sub: 'admin-1', role: 'PASTOR_ADMIN' });
+    const res = await request(app)
+      .put('/api/admin/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ key: 'unexpected_setting', value: { enabled: true } });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('VALIDATION_ERROR');
+    expect(mockPrisma.systemSetting.upsert).not.toHaveBeenCalled();
+  });
+
+  it('hides profiles that members have set to HIDDEN', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      email: 'member@example.com',
+      phone: '+919876543210',
+      fullName: 'Member User',
+      role: 'MEMBER',
+      isActive: true,
+      isSuspended: false,
+      deletedAt: null,
+    });
+    mockPrisma.memberProfile.findFirst.mockResolvedValue({
+      id: 'profile-2',
+      userId: 'user-2',
+      profileStatus: 'APPROVED',
+      visibilityMode: 'HIDDEN',
+      dateOfBirth: new Date('1998-01-01'),
+      user: {
+        id: 'user-2',
+        isActive: true,
+        isSuspended: false,
+        deletedAt: null,
+      },
+    });
+
+    const token = signAccessToken({ sub: 'user-1', role: 'MEMBER' });
+    const res = await request(app)
+      .get('/api/profiles/profile-2')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('blocks biodata downloads for hidden profiles', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      email: 'member@example.com',
+      phone: '+919876543210',
+      fullName: 'Member User',
+      role: 'MEMBER',
+      isActive: true,
+      isSuspended: false,
+      deletedAt: null,
+    });
+    mockPrisma.membership.findFirst.mockResolvedValue({
+      id: 'membership-1',
+      status: 'ACTIVE',
+      expiryDate: new Date(Date.now() + 86400000),
+    });
+    mockPrisma.memberProfile.findUnique.mockResolvedValue({
+      id: 'profile-2',
+      userId: 'user-2',
+      profileStatus: 'APPROVED',
+      visibilityMode: 'HIDDEN',
+      deletedAt: null,
+      user: { deletedAt: null, isSuspended: false, isActive: true },
+    });
+
+    const token = signAccessToken({ sub: 'user-1', role: 'MEMBER' });
+    const res = await request(app)
+      .get('/api/biodata/profile-2')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(403);
+  });
+
+  it('neutralises CSV formula injection in payment exports', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 'admin-1',
+      email: 'admin@example.com',
+      phone: '+919876543212',
+      fullName: 'Admin User',
+      role: 'PASTOR_ADMIN',
+      isActive: true,
+      isSuspended: false,
+      deletedAt: null,
+    });
+    mockPrisma.paymentTransaction.findMany.mockResolvedValue([
+      {
+        id: 'tx-1',
+        amountInr: 1000,
+        paymentMethod: 'MANUAL_UPI',
+        gatewayPaymentId: null,
+        gatewayOrderId: null,
+        utrReference: '123456789012',
+        status: 'SUCCESS',
+        paidAt: new Date('2026-01-01T00:00:00.000Z'),
+        user: {
+          fullName: '=cmd|\' /C calc\'!A0',
+          email: 'member@example.com',
+          phone: '+919876543210',
+        },
+      },
+    ]);
+
+    const token = signAccessToken({ sub: 'admin-1', role: 'PASTOR_ADMIN' });
+    const res = await request(app)
+      .get('/api/admin/payments/export')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("\"'=cmd");
+    expect(res.text).toContain('member@example.com');
   });
 
   it('rejects duplicate registration by email with 409', async () => {

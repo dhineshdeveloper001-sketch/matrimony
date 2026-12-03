@@ -35,7 +35,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-lightBg dark:bg-darkBg flex flex-col justify-center items-center p-4 relative">
+    <main className="min-h-screen bg-lightBg dark:bg-darkBg flex flex-col justify-center items-center p-4 relative">
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>
@@ -46,7 +46,11 @@ export default function LoginPage() {
         className="w-full max-w-md card-elegant p-7 sm:p-8"
       >
         <div className="text-center mb-6">
-          <Link to="/" className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-violetDeep text-goldAccent mb-3">
+          <Link
+            to="/"
+            aria-label="Go to home"
+            className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-violetDeep text-goldAccent mb-3"
+          >
             <Cross className="w-6 h-6" />
           </Link>
           <h1 className="font-heading text-[28px] font-bold text-violetDeep dark:text-white">
@@ -131,6 +135,6 @@ export default function LoginPage() {
           </Link>
         </p>
       </motion.div>
-    </div>
+    </main>
   );
 }

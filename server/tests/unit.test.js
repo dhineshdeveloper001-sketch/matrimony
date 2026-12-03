@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import crypto from 'crypto';
 import { validateLegalMarriageAge } from '../src/utils/age.js';
 import { registerSchema } from '../src/validators/authValidator.js';
+import { basicDetailsSchema, submitProfileSchema } from '../src/validators/profileValidator.js';
 import { detectFileType } from '../src/services/uploadService.js';
 import {
   verifyRazorpayPaymentSignature,
@@ -69,6 +70,45 @@ describe('Registration Validation', () => {
       registeringAs: 'BRIDE',
     });
     expect(parsed.success).toBe(true);
+  });
+});
+
+describe('Zod 4 Validation Regression', () => {
+  it('returns the custom consent message for confirmConsent', () => {
+    const parsed = submitProfileSchema.safeParse({
+      confirmAccuracy: true,
+      confirmConsent: false,
+      confirmPrivacyTerms: true,
+      confirmNoGuarantee: true,
+    });
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error.issues.map((issue) => issue.message)).toContain(
+      'Please confirm consent to submit details and photos'
+    );
+  });
+
+  it('returns field-level issues for invalid basic profile details', () => {
+    const parsed = basicDetailsSchema.safeParse({
+      fullName: 'A',
+      gender: 'FEMALE',
+      dateOfBirth: 'not-a-date',
+      heightCm: 100,
+      maritalStatus: 'NEVER_MARRIED',
+      motherTongue: 'Tamil',
+      nativePlace: 'Chennai',
+      currentLocation: 'Chennai',
+      district: 'Chennai',
+      state: 'Tamil Nadu',
+      aboutMe: 'short',
+    });
+
+    expect(parsed.success).toBe(false);
+    const paths = parsed.error.issues.map((issue) => issue.path.join('.'));
+    expect(paths).toContain('fullName');
+    expect(paths).toContain('dateOfBirth');
+    expect(paths).toContain('heightCm');
+    expect(paths).toContain('aboutMe');
   });
 });
 

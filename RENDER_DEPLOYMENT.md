@@ -75,8 +75,10 @@ Add all variables below to the **single Web Service (`christian-matrimony-app`)*
 | `RAZORPAY_KEY_ID` | Optional | Razorpay key ID |
 | `RAZORPAY_KEY_SECRET` | Optional | Razorpay key secret |
 | `RAZORPAY_WEBHOOK_SECRET` | Optional | Razorpay webhook secret |
+| `PAYMENT_SANDBOX_ENABLED` | Yes | `false` in production (only `true` for local/test payment verification) |
+| `SUBSCRIPTION_TEST_MODE` | Yes | `false` in production (only `true` for temporary test activations) |
 
-> **Note:** `VITE_API_URL` is **not required** for single-service hosting because `client/src/services/api.js` and `MessagesPage.jsx` automatically use same-origin `/api` and Socket.IO in production.
+> **Note:** `VITE_API_URL` is **not required** for single-service hosting because `client/src/services/api.js` automatically uses same-origin `/api` in production.
 
 ---
 

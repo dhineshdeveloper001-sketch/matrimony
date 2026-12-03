@@ -196,6 +196,19 @@
     box-shadow 0.45s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+.nav-link {
+  color: var(--muted);
+}
+.nav-link:hover {
+  background-color: var(--primary-soft);
+  color: var(--text);
+}
+.nav-link-active,
+.nav-link-active:hover {
+  background-color: var(--primary);
+  color: var(--on-primary);
+}
+
 .btn-primary {
   background-color: var(--primary);
   color: var(--on-primary);
@@ -203,6 +216,7 @@
 }
 .btn-primary:hover:not(:disabled) {
   background-color: var(--primary-dark);
+  color: #ffffff;
 }
 
 .btn-gold {

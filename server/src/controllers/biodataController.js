@@ -56,11 +56,38 @@ export async function downloadMemberBiodata(req, res, next) {
         spiritualDetails: true,
         familyDetails: true,
         partnerPreferences: true,
+        user: { select: { deletedAt: true, isSuspended: true, isActive: true } },
       },
     });
 
-    if (!profile || profile.profileStatus !== 'APPROVED') {
-      throw new ForbiddenError('Biodata is only available for approved profiles.');
+    const isSelf = profile?.userId === req.user.id;
+    const isAdmin = req.user.role === 'PASTOR_ADMIN';
+    if (
+      !profile ||
+      profile.deletedAt ||
+      profile.user.deletedAt ||
+      profile.user.isSuspended ||
+      !profile.user.isActive ||
+      profile.profileStatus !== 'APPROVED'
+    ) {
+      throw new ForbiddenError('Biodata is only available for active, approved profiles.');
+    }
+
+    if (!isSelf && !isAdmin) {
+      if (profile.visibilityMode !== 'MEMBERS_ONLY') {
+        throw new ForbiddenError('This member has hidden their profile.');
+      }
+      const blocked = await prisma.blockedUser.findFirst({
+        where: {
+          OR: [
+            { blockerUserId: req.user.id, blockedUserId: profile.userId },
+            { blockerUserId: profile.userId, blockedUserId: req.user.id },
+          ],
+        },
+      });
+      if (blocked) {
+        throw new ForbiddenError('Biodata is not available for this member.');
+      }
     }
 
     const pdfBuffer = await generateBiodataPdfBuffer(profile, {

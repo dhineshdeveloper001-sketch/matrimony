@@ -60,6 +60,7 @@ export default function LandingPage() {
     <div className="min-h-screen flex flex-col bg-lightBg dark:bg-darkBg text-textLightPrimary dark:text-white transition-colors duration-200 overflow-x-hidden">
       <AppNavigation />
       <div className="lg:pl-[250px] flex-1 min-w-0 flex flex-col">
+      <main className="flex-1 flex flex-col">
 
       {/* HERO SECTION */}
       <section
@@ -123,11 +124,18 @@ export default function LandingPage() {
             transition={{ duration: 0.5 }}
             className="rounded-3xl overflow-hidden border-4 border-white dark:border-darkCard shadow-lg"
           >
-            <img
-              src="/images/hero-couple.jpg"
-              alt="Smiling Christian wedding couple in a sunlit church garden"
-              className="w-full h-[320px] sm:h-[400px] object-cover"
-            />
+            <picture>
+              <source srcSet="/images/hero-couple.webp" type="image/webp" />
+              <img
+                src="/images/hero-couple.jpg"
+                alt="Smiling Christian wedding couple in a sunlit church garden"
+                width={1376}
+                height={768}
+                fetchPriority="high"
+                decoding="async"
+                className="w-full h-[320px] sm:h-[400px] object-cover"
+              />
+            </picture>
           </motion.div>
         </div>
       </section>
@@ -281,6 +289,7 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+      </main>
 
       {/* FOOTER */}
       <footer className="bg-[var(--surface)] border-t border-[var(--border)] text-[var(--text)] py-10 mt-auto transition-colors duration-300">

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import { optimizeCloudinaryUrl } from '../utils/image';
 import ThemeToggle from './ThemeToggle';
 
 function getInitials(name) {
@@ -103,10 +104,14 @@ function NavContent({
         >
           {avatarUrl ? (
             <img
-              src={avatarUrl}
+              src={optimizeCloudinaryUrl(avatarUrl, 80)}
               alt={user.fullName || 'User'}
+              width={40}
+              height={40}
               className="w-10 h-10 rounded-full object-cover shrink-0 border"
               style={{ borderColor: 'var(--border)' }}
+              loading="lazy"
+              decoding="async"
             />
           ) : (
             <div
@@ -148,17 +153,9 @@ function NavContent({
               to={item.to}
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
-              className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors duration-150 min-h-[44px]"
-              style={
-                active
-                  ? {
-                      backgroundColor: 'var(--primary)',
-                      color: 'var(--on-primary)',
-                    }
-                  : {
-                      color: 'var(--muted)',
-                    }
-              }
+              className={`nav-link flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-[14px] font-medium transition-colors duration-150 min-h-[44px] ${
+                active ? 'nav-link-active' : ''
+              }`}
             >
               <span className="flex items-center gap-3 min-w-0">
                 <Icon className="w-[18px] h-[18px] shrink-0" />
@@ -225,12 +222,14 @@ function AppNavigation() {
 
   const isAdmin = user?.role === 'PASTOR_ADMIN';
 
-  // Fetch unread notification count once for authenticated members
-  useEffect(() => {
+  // Fetch unread count when the user changes or notifications are updated.
+  const refreshUnread = useCallback(() => {
     let active = true;
     if (!user || isAdmin) {
       setUnreadCount(0);
-      return;
+      return () => {
+        active = false;
+      };
     }
     api
       .get('/notifications')
@@ -245,7 +244,18 @@ function AppNavigation() {
     return () => {
       active = false;
     };
-  }, [user, isAdmin, location.pathname]);
+  }, [user, isAdmin]);
+
+  useEffect(() => {
+    const cancel = refreshUnread();
+    return cancel;
+  }, [refreshUnread]);
+
+  useEffect(() => {
+    const handleUpdate = () => refreshUnread();
+    window.addEventListener('notifications:updated', handleUpdate);
+    return () => window.removeEventListener('notifications:updated', handleUpdate);
+  }, [refreshUnread]);
 
   // Prevent background scrolling when mobile drawer or logout dialog is open
   useEffect(() => {
@@ -369,6 +379,7 @@ function AppNavigation() {
           drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         aria-hidden={!drawerOpen}
+        inert={!drawerOpen}
       >
         {/* Backdrop */}
         <div

@@ -46,12 +46,16 @@ export default function SettingsPage() {
   return (
     <MemberLayout>
       <div className="max-w-3xl mx-auto space-y-6">
-        <h1 className="font-serif text-2xl font-bold text-navy">Privacy &amp; Account Settings</h1>
-        {msg && <p className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs">{msg}</p>}
+        <h1 className="font-heading text-2xl font-bold text-[var(--text)]">Privacy &amp; Account Settings</h1>
+        {msg && (
+          <p className="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs dark:bg-emerald-950/40 dark:text-emerald-200">
+            {msg}
+          </p>
+        )}
 
         <div className="card-elegant p-6 space-y-4">
-          <h2 className="font-serif text-lg font-bold text-navy flex items-center gap-2">
-            <Shield className="w-5 h-5 text-gold-dark" /> Profile Visibility &amp; Contact Consent
+          <h2 className="font-heading text-lg font-bold text-[var(--text)] flex items-center gap-2">
+            <Shield className="w-5 h-5 text-[var(--accent)]" /> Profile Visibility &amp; Contact Consent
           </h2>
           <div>
             <label className="block text-xs font-semibold mb-1">Profile Visibility</label>
@@ -64,9 +68,10 @@ export default function SettingsPage() {
               <option value="HIDDEN">Hidden from Search</option>
             </select>
           </div>
-          <label className="flex items-center gap-2 text-xs text-navy">
+          <label className="flex items-center gap-2 text-xs text-[var(--text)]">
             <input
               type="checkbox"
+              className="accent-[var(--primary)]"
               checked={showPhoneToMatches}
               onChange={(e) => setShowPhoneToMatches(e.target.checked)}
             />
@@ -78,15 +83,15 @@ export default function SettingsPage() {
         </div>
 
         <div className="card-elegant p-6 space-y-4">
-          <h2 className="font-serif text-lg font-bold text-navy">DPDP Act Data Rights</h2>
-          <p className="text-xs text-slateMuted">
+          <h2 className="font-heading text-lg font-bold text-[var(--text)]">DPDP Act Data Rights</h2>
+          <p className="text-xs text-[var(--muted)]">
             Download a copy of your personal, spiritual, and payment data or deactivate your account.
           </p>
           <div className="flex flex-wrap gap-3">
             <button onClick={exportData} className="btn-outline text-xs">
               <Download className="w-4 h-4" /> Export My Data (JSON)
             </button>
-            <button onClick={deleteAccount} className="btn-outline text-xs text-rose-700 border-rose-200">
+            <button onClick={deleteAccount} className="btn-outline text-xs text-rose-700 border-rose-200 dark:text-rose-300 dark:border-rose-900">
               <Trash2 className="w-4 h-4" /> Delete / Deactivate Account
             </button>
           </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Search, RotateCcw } from 'lucide-react';
 import MemberLayout from '../../layouts/MemberLayout';
 import ProfileCard from '../../components/ProfileCard';
@@ -42,14 +42,14 @@ export default function FindMatchesPage() {
     return () => controller.abort();
   }, []);
 
-  const handleSendInterest = async (receiverProfileId) => {
+  const handleSendInterest = useCallback(async (receiverProfileId) => {
     try {
       await api.post('/interests', { receiverProfileId });
       setFeedback('Interest sent successfully!');
     } catch (err) {
       setFeedback(err.response?.data?.message || 'Could not send interest.');
     }
-  };
+  }, []);
 
   return (
     <MemberLayout>

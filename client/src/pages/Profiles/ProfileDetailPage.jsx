@@ -4,6 +4,7 @@ import { Heart, Bookmark, Flag, Ban, Lock, Phone, Mail, FileDown } from 'lucide-
 import MemberLayout from '../../layouts/MemberLayout';
 import VerificationBadges from '../../components/VerificationBadges';
 import api from '../../services/api';
+import { optimizeCloudinaryUrl } from '../../utils/image';
 
 export default function ProfileDetailPage() {
   const { id } = useParams();
@@ -87,7 +88,15 @@ export default function ProfileDetailPage() {
         <div className="card-elegant p-6 grid md:grid-cols-3 gap-6">
           <div className="h-72 rounded-2xl overflow-hidden bg-lavenderSoft/50 dark:bg-darkBg">
             {profile.photos?.[0] ? (
-              <img src={profile.photos[0].url} alt={profile.displayName} className="w-full h-full object-cover" />
+              <img
+                src={optimizeCloudinaryUrl(profile.photos[0].url, 900)}
+                alt={profile.displayName}
+                width={800}
+                height={600}
+                className="w-full h-full object-cover"
+                decoding="async"
+                fetchPriority="high"
+              />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-textLightSecondary dark:text-textDarkSecondary text-[15px]">
                 Photo Protected

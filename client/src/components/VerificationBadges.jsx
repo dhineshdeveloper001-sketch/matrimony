@@ -20,11 +20,11 @@ export default function VerificationBadges({ badges = {}, compact = false }) {
             key={item.key}
             className={`inline-flex items-center gap-1 rounded-full font-medium border ${
               item.key === 'pastorVerified'
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                : 'bg-ivory text-navy border-gold/30'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800'
+                : 'bg-[var(--primary-soft)] text-[var(--text)] border-[var(--border)]'
             } ${compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'}`}
           >
-            <Icon className="w-3.5 h-3.5 text-gold-dark" />
+            <Icon className="w-3.5 h-3.5 text-[var(--accent)]" />
             {item.label}
           </span>
         );

@@ -5,6 +5,7 @@ import { Check, ChevronLeft, ChevronRight, Upload, Trash2 } from 'lucide-react';
 import MemberLayout from '../../layouts/MemberLayout';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { optimizeCloudinaryUrl } from '../../utils/image';
 
 const DENOMINATIONS = [
   'CSI', 'CNI', 'Catholic', 'Pentecostal', 'Baptist', 'Methodist',
@@ -460,7 +461,15 @@ export default function ProfileWizardPage() {
                       <div className="grid grid-cols-3 gap-3 mt-3">
                         {photos.map((ph) => (
                           <div key={ph.id} className="relative rounded-xl overflow-hidden h-28 border border-lavenderSoft dark:border-white/15">
-                            <img src={ph.url} alt="Profile" className="w-full h-full object-cover" />
+                            <img
+                              src={optimizeCloudinaryUrl(ph.url, 240)}
+                              alt="Profile"
+                              width={160}
+                              height={112}
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                              decoding="async"
+                            />
                             <button type="button" onClick={() => handleDeletePhoto(ph.id)} className="absolute top-1.5 right-1.5 p-1 rounded-full bg-rose-600 text-white">
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>

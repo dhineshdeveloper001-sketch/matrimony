@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import api, { setAccessToken, getAccessToken } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -30,46 +30,54 @@ export function AuthProvider({ children }) {
     fetchMe();
   }, [fetchMe]);
 
-  const login = async (identifier, password) => {
-    const res = await api.post('/auth/login', { identifier, password });
-    setAccessToken(res.data.data.accessToken);
-    const me = await fetchMe();
-    return me || res.data.data.user;
-  };
+  const login = useCallback(
+    async (identifier, password) => {
+      const res = await api.post('/auth/login', { identifier, password });
+      setAccessToken(res.data.data.accessToken);
+      const me = await fetchMe();
+      return me || res.data.data.user;
+    },
+    [fetchMe]
+  );
 
-  const loginWithGoogle = async (credential) => {
-    const res = await api.post('/auth/google', { credential });
-    setAccessToken(res.data.data.accessToken);
-    const me = await fetchMe();
-    return {
-      user: me || res.data.data.user,
-      hasCompletedRegistration: Boolean(res.data.data.hasCompletedRegistration),
-    };
-  };
+  const loginWithGoogle = useCallback(
+    async (credential) => {
+      const res = await api.post('/auth/google', { credential });
+      setAccessToken(res.data.data.accessToken);
+      const me = await fetchMe();
+      return {
+        user: me || res.data.data.user,
+        hasCompletedRegistration: Boolean(res.data.data.hasCompletedRegistration),
+      };
+    },
+    [fetchMe]
+  );
 
-  const register = async (payload) => {
-    const res = await api.post('/auth/register', payload);
-    setAccessToken(res.data.data.accessToken);
-    await fetchMe();
-    return res.data.data;
-  };
+  const register = useCallback(
+    async (payload) => {
+      const res = await api.post('/auth/register', payload);
+      setAccessToken(res.data.data.accessToken);
+      await fetchMe();
+      return res.data.data;
+    },
+    [fetchMe]
+  );
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
     } finally {
       setAccessToken(null);
       setUser(null);
     }
-  };
+  }, []);
 
-  return (
-    <AuthContext.Provider
-      value={{ user, loading, login, loginWithGoogle, register, logout, refreshUser: fetchMe }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({ user, loading, login, loginWithGoogle, register, logout, refreshUser: fetchMe }),
+    [user, loading, login, loginWithGoogle, register, logout, fetchMe]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

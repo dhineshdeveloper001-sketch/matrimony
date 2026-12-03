@@ -2,6 +2,8 @@ import prisma from '../config/prisma.js';
 import { calculateAge } from '../utils/age.js';
 import { DEFAULT_MATCHING_WEIGHTS } from '../constants/matrimony.js';
 import { computeCompatibilityScore } from '../services/matchingService.js';
+import { parseOptionalInt, parsePositiveInt } from '../utils/query.js';
+import { ValidationError } from '../utils/errors.js';
 
 function formatPublicCard(profile) {
   const primaryPhoto = profile.photos?.find((p) => p.isPrimary) || profile.photos?.[0];
@@ -64,8 +66,8 @@ export async function getFeaturedProfiles(req, res, next) {
 
 export async function searchProfiles(req, res, next) {
   try {
-    const page = Math.max(1, Number(req.query.page || 1));
-    const limit = Math.min(30, Math.max(1, Number(req.query.limit || 12)));
+    const page = parsePositiveInt(req.query.page, 1);
+    const limit = parsePositiveInt(req.query.limit, 12, 30);
     const skip = (page - 1) * limit;
 
     const {
@@ -90,6 +92,18 @@ export async function searchProfiles(req, res, next) {
       sortBy = 'latest',
     } = req.query;
 
+    const minAgeValue = parseOptionalInt(minAge, 'minAge', { min: 18, max: 100 });
+    const maxAgeValue = parseOptionalInt(maxAge, 'maxAge', { min: 18, max: 100 });
+    const minHeightValue = parseOptionalInt(minHeight, 'minHeight', { min: 100, max: 250 });
+    const maxHeightValue = parseOptionalInt(maxHeight, 'maxHeight', { min: 100, max: 250 });
+
+    if (minAgeValue !== null && maxAgeValue !== null && minAgeValue > maxAgeValue) {
+      throw new ValidationError('minAge cannot be greater than maxAge.');
+    }
+    if (minHeightValue !== null && maxHeightValue !== null && minHeightValue > maxHeightValue) {
+      throw new ValidationError('minHeight cannot be greater than maxHeight.');
+    }
+
     const blockedRows = await prisma.blockedUser.findMany({
       where: {
         OR: [{ blockerUserId: req.user.id }, { blockedUserId: req.user.id }],
@@ -102,11 +116,11 @@ export async function searchProfiles(req, res, next) {
 
     const now = new Date();
     const dobFilter = {};
-    if (minAge) {
-      dobFilter.lte = new Date(now.getFullYear() - Number(minAge), now.getMonth(), now.getDate());
+    if (minAgeValue !== null) {
+      dobFilter.lte = new Date(now.getFullYear() - minAgeValue, now.getMonth(), now.getDate());
     }
-    if (maxAge) {
-      dobFilter.gte = new Date(now.getFullYear() - Number(maxAge) - 1, now.getMonth(), now.getDate());
+    if (maxAgeValue !== null) {
+      dobFilter.gte = new Date(now.getFullYear() - maxAgeValue - 1, now.getMonth(), now.getDate());
     }
 
     const where = {
@@ -121,11 +135,11 @@ export async function searchProfiles(req, res, next) {
       },
       ...(gender ? { gender } : {}),
       ...(Object.keys(dobFilter).length > 0 ? { dateOfBirth: dobFilter } : {}),
-      ...(minHeight || maxHeight
+      ...(minHeightValue !== null || maxHeightValue !== null
         ? {
             heightCm: {
-              ...(minHeight ? { gte: Number(minHeight) } : {}),
-              ...(maxHeight ? { lte: Number(maxHeight) } : {}),
+              ...(minHeightValue !== null ? { gte: minHeightValue } : {}),
+              ...(maxHeightValue !== null ? { lte: maxHeightValue } : {}),
             },
           }
         : {}),

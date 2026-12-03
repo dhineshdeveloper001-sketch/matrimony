@@ -102,8 +102,8 @@ export const partnerPreferencesSchema = z.object({
 });
 
 export const submitProfileSchema = z.object({
-  confirmAccuracy: z.literal(true, { errorMap: () => ({ message: 'Please confirm accuracy of information' }) }),
-  confirmConsent: z.literal(true, { errorMap: () => ({ message: 'Please confirm consent to submit details and photos' }) }),
-  confirmPrivacyTerms: z.literal(true, { errorMap: () => ({ message: 'Please accept privacy policy and terms' }) }),
-  confirmNoGuarantee: z.literal(true, { errorMap: () => ({ message: 'Please acknowledge platform disclaimer' }) }),
+  confirmAccuracy: z.literal(true, { error: 'Please confirm accuracy of information' }),
+  confirmConsent: z.literal(true, { error: 'Please confirm consent to submit details and photos' }),
+  confirmPrivacyTerms: z.literal(true, { error: 'Please accept privacy policy and terms' }),
+  confirmNoGuarantee: z.literal(true, { error: 'Please acknowledge platform disclaimer' }),
 });

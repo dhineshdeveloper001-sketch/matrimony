@@ -63,7 +63,7 @@ export default function MoodPaletteSwitcher() {
               type="button"
               aria-pressed={theme === 'light'}
               onClick={() => setTheme('light')}
-              className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition"
+              className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition hover:opacity-90"
               style={{
                 backgroundColor: theme === 'light' ? 'var(--primary)' : 'transparent',
                 color: theme === 'light' ? 'var(--on-primary)' : 'var(--text)',
@@ -75,7 +75,7 @@ export default function MoodPaletteSwitcher() {
               type="button"
               aria-pressed={theme === 'dark'}
               onClick={() => setTheme('dark')}
-              className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition"
+              className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition hover:opacity-90"
               style={{
                 backgroundColor: theme === 'dark' ? 'var(--primary)' : 'transparent',
                 color: theme === 'dark' ? 'var(--on-primary)' : 'var(--text)',
@@ -95,7 +95,7 @@ export default function MoodPaletteSwitcher() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setPalette(item.key)}
-                  className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition"
+                  className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition hover:opacity-90"
                   style={{
                     backgroundColor: active ? 'var(--primary-soft)' : 'transparent',
                     border: active ? '2px solid var(--primary)' : '1px solid transparent',
