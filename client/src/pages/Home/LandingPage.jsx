@@ -124,18 +124,13 @@ export default function LandingPage() {
             transition={{ duration: 0.5 }}
             className="rounded-3xl overflow-hidden border-4 border-white dark:border-darkCard shadow-lg"
           >
-            <picture>
-              <source srcSet="/images/hero-couple.webp" type="image/webp" />
-              <img
-                src="/images/hero-couple.jpg"
-                alt="Smiling Christian wedding couple in a sunlit church garden"
-                width={1376}
-                height={768}
-                fetchPriority="high"
-                decoding="async"
-                className="w-full h-[320px] sm:h-[400px] object-cover"
-              />
-            </picture>
+            <img
+              src="/images/hero-couple.jpg"
+              alt="Christian wedding couple praying together in church"
+              fetchPriority="high"
+              decoding="async"
+              className="w-full h-[320px] sm:h-[420px] object-cover object-top"
+            />
           </motion.div>
         </div>
       </section>
