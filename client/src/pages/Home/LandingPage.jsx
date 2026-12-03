@@ -8,6 +8,8 @@ import {
   Lock,
   CheckCircle2,
   ChevronDown,
+  ExternalLink,
+  MapPin,
 } from 'lucide-react';
 import api from '../../services/api';
 import ProfileCard from '../../components/ProfileCard';
@@ -27,6 +29,9 @@ const WHY_CHOOSE_US = [
   { icon: HeartHandshake, title: 'Family Friendly', desc: 'Simple, dignified experience designed for brides, grooms, and parents alike.' },
   { icon: Lock, title: 'Privacy Protected', desc: 'Your phone number and private church records are never shown publicly.' },
 ];
+
+const CHURCH_MAP_URL =
+  'https://maps.google.com/maps?udm&fvr=1&pvq=CgwvZy8xcHlxZzZzOTIiFAoOY2l0eSBhZyBjaHVyY2gQAhgDiQEXBa86gXsCTA&lqi=ChVjaXR5IGFnIGNodXJjaCB0cmljaHlIosKN5_aVgIAIWi8QABABEAIYABgBGAIYAyIVY2l0eSBhZyBjaHVyY2ggdHJpY2h5KggIAhAAEAEQApIBGGFzc2VtYmxpZXNfb2ZfZ29kX2NodXJjaA&vet=10CAAQoqAOahcKEwjQuquLwbeYAxUAAAAAHQAAAAAQCA..i&cs=1&um=1&ie=UTF-8&fb=1&gl=in&sa=X&ftid=0x3baa8adce5b7142d:0x4c027b813aaf0517';
 
 const FAQS = [
   {
@@ -189,6 +194,67 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* CHURCH LEADERSHIP / OWNER */}
+      <section
+        id="leadership"
+        className="py-14 border-y"
+        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <div className="grid md:grid-cols-[280px_1fr] gap-8 lg:gap-12 items-center">
+            <div className="mx-auto w-full max-w-[280px]">
+              <div className="rounded-3xl overflow-hidden border-4 border-white dark:border-darkCard shadow-lg bg-lavenderSoft dark:bg-white/10">
+                <img
+                  src="/images/pastor-jeyaprakash.jpg"
+                  alt="Rev. Jeyaprakash, Senior Pastor of A.G Church Ponnagar"
+                  width="385"
+                  height="449"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full aspect-[4/5] object-cover object-top"
+                />
+              </div>
+            </div>
+
+            <div className="text-center md:text-left">
+              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-lavenderSoft dark:bg-white/10 text-violetDeep dark:text-goldAccent text-[12px] font-bold uppercase tracking-wider">
+                <Cross className="w-3.5 h-3.5" />
+                Church Leadership
+              </span>
+              <h2 className="font-heading text-[26px] sm:text-[30px] font-bold text-violetDeep dark:text-white mt-3">
+                Rev. Jeyaprakash
+              </h2>
+              <p className="text-[16px] font-semibold text-[var(--primary)] mt-1">
+                Senior Pastor, A.G Church Ponnagar
+              </p>
+              <p className="text-[13px] font-medium text-[var(--muted)] mt-1">
+                Owner of Grace Christian Matrimony
+              </p>
+              <p className="text-[15px] text-textLightSecondary dark:text-textDarkSecondary mt-4 leading-relaxed max-w-xl mx-auto md:mx-0">
+                Grace Christian Matrimony is owned and guided by Rev. Jeyaprakash of A.G Church
+                Ponnagar. The church is located in Ponnagar and can be found on Google Maps below.
+              </p>
+              <div className="mt-5 flex flex-col sm:flex-row items-center justify-center md:justify-start gap-3">
+                <a
+                  href={CHURCH_MAP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-primary inline-flex items-center justify-center gap-2 py-3 px-5 text-[14px] w-full sm:w-auto"
+                >
+                  <MapPin className="w-4 h-4 shrink-0" />
+                  View Church on Google Maps
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                </a>
+                <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--muted)]">
+                  <Cross className="w-3.5 h-3.5 text-[var(--primary)]" />
+                  A.G Church Ponnagar
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* FEATURED PROFILES */}
       <section className="py-14 border-y" style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
@@ -288,19 +354,32 @@ export default function LandingPage() {
 
       {/* FOOTER */}
       <footer className="bg-[var(--surface)] border-t border-[var(--border)] text-[var(--text)] py-10 mt-auto transition-colors duration-300">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[14px]">
-          <div className="flex items-center gap-2">
-            <Cross className="w-4 h-4 text-[var(--primary)]" />
-            <span className="font-heading font-semibold">Grace Christian Matrimony</span>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-[14px]">
+            <div className="flex items-center gap-2">
+              <Cross className="w-4 h-4 text-[var(--primary)]" />
+              <span className="font-heading font-semibold">Grace Christian Matrimony</span>
+            </div>
+            <div className="flex flex-wrap justify-center gap-6 text-[var(--muted)]">
+              <Link to="/legal/privacy" className="hover:text-[var(--primary)]">Privacy Policy</Link>
+              <Link to="/legal/terms" className="hover:text-[var(--primary)]">Terms</Link>
+              <Link to="/legal/refund" className="hover:text-[var(--primary)]">Refund Policy</Link>
+            </div>
+            <p className="text-[var(--muted)] text-[13px]">
+              &copy; {new Date().getFullYear()} Grace Christian Matrimony
+            </p>
           </div>
-          <div className="flex flex-wrap gap-6 text-[var(--muted)]">
-            <Link to="/legal/privacy" className="hover:text-[var(--primary)]">Privacy Policy</Link>
-            <Link to="/legal/terms" className="hover:text-[var(--primary)]">Terms</Link>
-            <Link to="/legal/refund" className="hover:text-[var(--primary)]">Refund Policy</Link>
+          <div className="mt-5 pt-4 border-t border-[var(--border)] text-center text-[12px] leading-relaxed text-[var(--muted)]">
+            Owned and guided by{' '}
+            <a
+              href={CHURCH_MAP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[var(--primary)] hover:underline"
+            >
+              Rev. Jeyaprakash, Senior Pastor, A.G Church Ponnagar
+            </a>
           </div>
-          <p className="text-[var(--muted)] text-[13px]">
-            &copy; {new Date().getFullYear()} Grace Christian Matrimony
-          </p>
         </div>
       </footer>
       </div>

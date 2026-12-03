@@ -204,5 +204,21 @@ describe('Single-Service Production, Profile, Search & Admin Checks', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.summary).toBeDefined();
+    expect(mockPrisma.paymentTransaction.count).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: 'SUCCESS',
+          memberships: { none: { isTestMode: true } },
+        }),
+      })
+    );
+    expect(mockPrisma.paymentTransaction.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: 'SUCCESS',
+          memberships: { none: { isTestMode: true } },
+        }),
+      })
+    );
   });
 });

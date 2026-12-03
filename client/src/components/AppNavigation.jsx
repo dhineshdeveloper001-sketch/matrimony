@@ -339,14 +339,24 @@ function AppNavigation() {
         />
       </aside>
 
-      {/* Mobile Compact Header: Logo Left, Hamburger Right */}
+      {/* Mobile Compact Header: Hamburger Left, Logo Next */}
       <header
-        className="lg:hidden sticky top-0 z-30 h-14 px-4 border-b flex items-center justify-between shadow-sm"
+        className="lg:hidden sticky top-0 z-30 h-14 px-4 border-b flex items-center gap-3 shadow-sm"
         style={{
           backgroundColor: 'var(--surface)',
           borderColor: 'var(--border)',
         }}
       >
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          aria-label="Open navigation menu"
+          aria-expanded={drawerOpen}
+          className="p-2 rounded-lg text-[var(--text)] hover:bg-[var(--primary-soft)] transition-colors shrink-0"
+        >
+          <Menu className="w-6 h-6" />
+        </button>
+
         <Link to="/" className="flex items-center gap-2 min-w-0">
           <div
             className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
@@ -361,16 +371,6 @@ function AppNavigation() {
             Grace Matrimony
           </span>
         </Link>
-
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-label="Open navigation menu"
-          aria-expanded={drawerOpen}
-          className="p-2 rounded-lg text-[var(--text)] hover:bg-[var(--primary-soft)] transition-colors"
-        >
-          <Menu className="w-6 h-6" />
-        </button>
       </header>
 
       {/* Mobile Slide-In Left Drawer */}

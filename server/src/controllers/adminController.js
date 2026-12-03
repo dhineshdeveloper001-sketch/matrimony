@@ -140,6 +140,7 @@ export async function getDashboardAnalytics(req, res, next) {
       realActiveMemberships,
       expiredMemberships,
       successfulPaymentsCount,
+      realVerifiedPaymentsCount,
       pendingPaymentsCount,
       testModePaymentsCount,
       testModeMembershipsCount,
@@ -179,9 +180,24 @@ export async function getDashboardAnalytics(req, res, next) {
       prisma.membership.count({ where: { status: 'EXPIRED' } }),
       prisma.paymentTransaction.count({ where: { status: 'SUCCESS' } }),
       prisma.paymentTransaction.count({
+        where: {
+          status: 'SUCCESS',
+          paymentMethod: { not: 'TEST_MODE' },
+          memberships: { none: { isTestMode: true } },
+        },
+      }),
+      prisma.paymentTransaction.count({
         where: { status: { in: ['CREATED', 'PENDING', 'MANUAL_VERIFICATION_PENDING'] } },
       }),
-      prisma.paymentTransaction.count({ where: { status: 'TEST_MODE' } }),
+      prisma.paymentTransaction.count({
+        where: {
+          OR: [
+            { status: 'TEST_MODE' },
+            { paymentMethod: 'TEST_MODE' },
+            { memberships: { some: { isTestMode: true } } },
+          ],
+        },
+      }),
       prisma.membership.count({ where: { isTestMode: true, status: 'ACTIVE', expiryDate: { gt: now } } }),
       prisma.interest.count(),
       prisma.interest.count({ where: { status: 'PENDING' } }),
@@ -198,11 +214,21 @@ export async function getDashboardAnalytics(req, res, next) {
         take: 5,
       }),
       prisma.paymentTransaction.aggregate({
-        where: { status: 'SUCCESS', paidAt: { gte: startOfMonth } },
+        where: {
+          status: 'SUCCESS',
+          paymentMethod: { not: 'TEST_MODE' },
+          memberships: { none: { isTestMode: true } },
+          paidAt: { gte: startOfMonth },
+        },
         _sum: { amountInr: true },
       }),
       prisma.paymentTransaction.aggregate({
-        where: { status: 'SUCCESS', paidAt: { gte: startOfYear } },
+        where: {
+          status: 'SUCCESS',
+          paymentMethod: { not: 'TEST_MODE' },
+          memberships: { none: { isTestMode: true } },
+          paidAt: { gte: startOfYear },
+        },
         _sum: { amountInr: true },
       }),
       prisma.spiritualDetails.groupBy({
@@ -233,7 +259,7 @@ export async function getDashboardAnalytics(req, res, next) {
           realActiveMemberships,
           expiredMemberships,
           successfulPaymentsCount,
-          realVerifiedPaymentsCount: successfulPaymentsCount,
+          realVerifiedPaymentsCount,
           pendingPaymentsCount,
           testModePaymentsCount,
           testModeMembershipsCount,
@@ -679,8 +705,20 @@ export async function listPayments(req, res, next) {
     const limit = parsePositiveInt(req.query.limit, 50, 100);
     const skip = (page - 1) * limit;
 
+    const where = status
+      ? status === 'TEST_MODE'
+        ? {
+            OR: [
+              { status: 'TEST_MODE' },
+              { paymentMethod: 'TEST_MODE' },
+              { memberships: { some: { isTestMode: true } } },
+            ],
+          }
+        : { status }
+      : {};
+
     const payments = await prisma.paymentTransaction.findMany({
-      where: status ? { status } : {},
+      where,
       orderBy: { createdAt: 'desc' },
       skip,
       take: limit,
@@ -688,7 +726,6 @@ export async function listPayments(req, res, next) {
         user: {
           select: {
             fullName: true,
-            email: true,
             profile: { select: { matrimonyId: true } },
           },
         },
@@ -784,13 +821,28 @@ export async function exportPaymentsCsv(req, res, next) {
       orderBy: { createdAt: 'desc' },
       include: {
         user: { select: { fullName: true, email: true } },
+        memberships: { select: { isTestMode: true } },
       },
     });
 
-    const header = 'Transaction ID,Member Name,Email,Amount INR,Method,Gateway Ref,UTR,Status,Paid At\n';
+    await logAdminAction({
+      adminId: req.user.id,
+      action: 'PAYMENTS_EXPORTED',
+      targetType: 'PAYMENT_TRANSACTION',
+      targetId: 'all',
+      details: { recordCount: payments.length, fields: ['email', 'amount', 'status'] },
+      ipAddress: req.ip,
+    });
+
+    const header =
+      'Transaction ID,Member Name,Email,Amount INR,Method,Gateway Ref,UTR,Status,Test Or Test-Linked,Paid At\n';
     const rows = payments
-      .map((p) =>
-        [
+      .map((p) => {
+        const testLinked =
+          p.status === 'TEST_MODE' ||
+          p.paymentMethod === 'TEST_MODE' ||
+          p.memberships?.some((membership) => membership.isTestMode);
+        return [
           p.id,
           p.user.fullName,
           p.user.email,
@@ -799,11 +851,12 @@ export async function exportPaymentsCsv(req, res, next) {
           p.gatewayPaymentId || p.gatewayOrderId || '',
           p.utrReference || '',
           p.status,
+          testLinked ? 'YES' : 'NO',
           p.paidAt ? p.paidAt.toISOString() : '',
         ]
           .map(csvCell)
-          .join(',')
-      )
+          .join(',');
+      })
       .join('\n');
 
     res.setHeader('Content-Type', 'text/csv');

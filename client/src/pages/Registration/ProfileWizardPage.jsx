@@ -27,6 +27,9 @@ export default function ProfileWizardPage() {
   const [step, setStep] = useState(2);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState('');
+  const [profileStatus, setProfileStatus] = useState('DRAFT');
 
   const [personal, setPersonal] = useState({
     fullName: user?.fullName || '',
@@ -86,48 +89,70 @@ export default function ProfileWizardPage() {
       }
     }
 
-    api.get('/profiles/me').then((res) => {
-      const p = res.data?.data;
-      if (!p) return;
-      setPersonal((prev) => ({
-        ...prev,
-        fullName: p.fullName || prev.fullName,
-        gender: p.gender || prev.gender,
-        dateOfBirth: p.dateOfBirth ? p.dateOfBirth.slice(0, 10) : prev.dateOfBirth,
-        heightCm: p.heightCm || 162,
-        maritalStatus: p.maritalStatus || 'NEVER_MARRIED',
-        education: p.educationDetails?.highestEducation || '',
-        profession: p.careerDetails?.profession || '',
-        currentLocation: p.currentLocation || '',
-        aboutMe: p.aboutMe || prev.aboutMe,
-      }));
-      if (p.spiritualDetails) {
-        setChristian({
-          denominationName: p.spiritualDetails.denominationName || 'CSI',
-          churchName: p.spiritualDetails.churchName || '',
-          isBaptized: Boolean(p.spiritualDetails.isBaptized),
-          pastorName: p.spiritualDetails.pastorName || '',
-          spiritualConsent: true,
-        });
-      }
-      if (p.familyDetails) {
-        setFamily({
-          fatherName: p.familyDetails.fatherName || '',
-          motherName: p.familyDetails.motherName || '',
-          siblingsCount: p.familyDetails.siblingsCount ?? 1,
-          familyNativePlace: p.familyDetails.familyNativePlace || '',
-        });
-      }
-      if (p.partnerPreferences) {
-        setPreferences({
-          minAge: p.partnerPreferences.minAge || 22,
-          maxAge: p.partnerPreferences.maxAge || 32,
-          preferredLocation: p.partnerPreferences.preferredDistricts?.[0] || '',
-          preferredDenominations: p.partnerPreferences.preferredDenominations || ['CSI'],
-        });
-      }
-      setPhotos(p.photos || []);
-    }).catch(() => {});
+    let mounted = true;
+
+    api.get('/profiles/me')
+      .then((res) => {
+        const p = res.data?.data;
+        if (!p || !mounted) return;
+        setProfileStatus(p.profileStatus || 'DRAFT');
+        setPersonal((prev) => ({
+          ...prev,
+          fullName: p.fullName || prev.fullName,
+          gender: p.gender || prev.gender,
+          dateOfBirth: p.dateOfBirth ? p.dateOfBirth.slice(0, 10) : prev.dateOfBirth,
+          heightCm: p.heightCm || 162,
+          maritalStatus: p.maritalStatus || 'NEVER_MARRIED',
+          education: p.educationDetails?.highestEducation || '',
+          profession: p.careerDetails?.profession || '',
+          currentLocation: p.currentLocation || '',
+          aboutMe: p.aboutMe || prev.aboutMe,
+        }));
+        if (p.spiritualDetails) {
+          setChristian({
+            denominationName: p.spiritualDetails.denominationName || 'CSI',
+            churchName: p.spiritualDetails.churchName || '',
+            isBaptized: Boolean(p.spiritualDetails.isBaptized),
+            pastorName: p.spiritualDetails.pastorName || '',
+            spiritualConsent: true,
+          });
+        }
+        if (p.familyDetails) {
+          setFamily({
+            fatherName: p.familyDetails.fatherName || '',
+            motherName: p.familyDetails.motherName || '',
+            siblingsCount: p.familyDetails.siblingsCount ?? 1,
+            familyNativePlace: p.familyDetails.familyNativePlace || '',
+          });
+        }
+        if (p.partnerPreferences) {
+          setPreferences({
+            minAge: p.partnerPreferences.minAge || 22,
+            maxAge: p.partnerPreferences.maxAge || 32,
+            preferredLocation: p.partnerPreferences.preferredDistricts?.[0] || '',
+            preferredDenominations: p.partnerPreferences.preferredDenominations || ['CSI'],
+          });
+        }
+        setPhotos(p.photos || []);
+      })
+      .catch((err) => {
+        if (!mounted) return;
+        const status = err.response?.status;
+        if (status === 401 || status === 403) {
+          setProfileError(
+            'Your session has expired or this account is inactive. Please sign in again to load your saved profile.'
+          );
+        } else {
+          setProfileError('We could not load your saved profile. Please retry.');
+        }
+      })
+      .finally(() => {
+        if (mounted) setProfileLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   const saveAndNext = async (nextStep) => {
@@ -265,6 +290,43 @@ export default function ProfileWizardPage() {
     });
   };
 
+  if (profileLoading) {
+    return (
+      <MemberLayout>
+        <div className="max-w-2xl mx-auto card-elegant p-6 sm:p-8 space-y-4">
+          <div className="h-5 w-40 rounded skeleton-shimmer" />
+          <div className="h-10 w-2/3 rounded skeleton-shimmer" />
+          <div className="h-64 w-full rounded-xl skeleton-shimmer" />
+        </div>
+      </MemberLayout>
+    );
+  }
+
+  if (profileError) {
+    return (
+      <MemberLayout>
+        <div className="max-w-2xl mx-auto card-elegant p-6 sm:p-8 text-center">
+          <h1 className="font-heading text-[24px] font-bold text-[var(--text)]">
+            We couldn&apos;t load your profile
+          </h1>
+          <p className="mt-2 text-[14px] text-[var(--muted)]">{profileError}</p>
+          <div className="mt-5 flex flex-col sm:flex-row justify-center gap-2.5">
+            <button type="button" onClick={() => navigate('/login')} className="btn-primary py-3 px-4 text-[14px]">
+              Sign In Again
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="btn-outline py-3 px-4 text-[14px]"
+            >
+              Try Again
+            </button>
+          </div>
+        </div>
+      </MemberLayout>
+    );
+  }
+
   return (
     <MemberLayout>
       <div className="max-w-2xl mx-auto">
@@ -273,9 +335,20 @@ export default function ProfileWizardPage() {
             Step {Math.min(5, step)} of 5
           </p>
           <h1 className="font-heading text-[28px] sm:text-[32px] font-bold text-violetDeep dark:text-white mt-1">
-            Complete Your Profile
+            {profileStatus === 'APPROVED'
+              ? 'Edit Your Profile'
+              : profileStatus === 'PENDING_APPROVAL'
+                ? 'Review Your Profile'
+                : 'Complete Your Profile'}
           </h1>
         </div>
+
+        {profileStatus === 'APPROVED' && (
+          <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 text-emerald-800 text-[13px] dark:bg-emerald-950/40 dark:text-emerald-200">
+            Your profile is approved and active. Your saved details are loaded below; update them only if something
+            needs to change.
+          </div>
+        )}
 
         {/* 5-step progress indicator */}
         <div className="grid grid-cols-5 gap-2 mb-6">

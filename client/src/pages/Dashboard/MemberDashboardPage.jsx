@@ -65,12 +65,22 @@ export default function MemberDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState('');
   const [sendingId, setSendingId] = useState(null);
+  const [authError, setAuthError] = useState('');
 
   const load = async () => {
     setLoading(true);
+    setAuthError('');
     try {
       const [pRes, mRes, rRes, iRes] = await Promise.all([
-        api.get('/profiles/me').catch(() => ({ data: { data: null } })),
+        api.get('/profiles/me').catch((err) => {
+          const status = err.response?.status;
+          if (status === 401 || status === 403) {
+            setAuthError(
+              'Your session has expired or this account is inactive. Please sign in again to view your saved profile.'
+            );
+          }
+          return { data: { data: null } };
+        }),
         api.get('/membership').catch(() => ({ data: { data: null } })),
         api.get('/search/recommendations').catch(() => ({ data: { data: [] } })),
         api.get('/interests/received').catch(() => ({ data: { data: [] } })),
@@ -169,6 +179,22 @@ export default function MemberDashboardPage() {
         action: 'Find Matches',
         to: '/search',
       };
+
+  if (authError) {
+    return (
+      <MemberLayout>
+        <div className="max-w-2xl mx-auto card-elegant p-6 sm:p-8 text-center">
+          <h1 className="font-heading text-[24px] font-bold text-[var(--text)]">
+            We couldn&apos;t load your saved profile
+          </h1>
+          <p className="mt-2 text-[14px] text-[var(--muted)]">{authError}</p>
+          <Link to="/login" className="btn-primary mt-5 py-3 px-4 text-[14px]">
+            Sign In Again
+          </Link>
+        </div>
+      </MemberLayout>
+    );
+  }
 
   return (
     <MemberLayout>

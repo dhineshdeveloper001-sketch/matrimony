@@ -4,10 +4,11 @@ import AdminLayout from '../../layouts/AdminLayout';
 import api from '../../services/api';
 
 function PaymentStatus({ payment }) {
-  if (payment.status === 'TEST_MODE' || payment.paymentMethod === 'TEST_MODE') {
+  const testLinked = payment.memberships?.some((membership) => membership.isTestMode);
+  if (payment.status === 'TEST_MODE' || payment.paymentMethod === 'TEST_MODE' || testLinked) {
     return (
       <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 text-[10px] font-bold">
-        TEST MODE
+        {testLinked && payment.status !== 'TEST_MODE' ? 'TEST-LINKED' : 'TEST MODE'}
       </span>
     );
   }

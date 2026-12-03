@@ -202,7 +202,8 @@ export default function AdminDashboardPage() {
                     TEST MODE
                   </span>
                   <span className="text-[13px] text-[var(--text)]">
-                    {s.testModeMembershipsCount ?? 0} active test-mode memberships ({s.testModePaymentsCount ?? 0} test records) are excluded from real revenue.
+                    {s.testModeMembershipsCount ?? 0} active test-mode memberships ({s.testModePaymentsCount ?? 0} test or
+                    test-linked records) are excluded from real verified revenue.
                   </span>
                 </div>
                 <span className="text-[13px] font-semibold text-[var(--primary)]">View Payments &rarr;</span>
