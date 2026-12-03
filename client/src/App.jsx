@@ -17,7 +17,6 @@ const FindMatchesPage = lazy(() => import('./pages/Search/FindMatchesPage'));
 const ProfileDetailPage = lazy(() => import('./pages/Profiles/ProfileDetailPage'));
 const MembershipPage = lazy(() => import('./pages/Membership/MembershipPage'));
 const InterestsPage = lazy(() => import('./pages/Interests/InterestsPage'));
-const MessagesPage = lazy(() => import('./pages/Messages/MessagesPage'));
 const NotificationsPage = lazy(() => import('./pages/Notifications/NotificationsPage'));
 const SettingsPage = lazy(() => import('./pages/Settings/SettingsPage'));
 const AdminDashboardPage = lazy(() => import('./pages/Admin/AdminDashboardPage'));
@@ -66,7 +65,7 @@ export default function App() {
               <Route path="/interests/received" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><InterestsPage mode="received" /></ProtectedRoute>} />
               <Route path="/interests/sent" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><InterestsPage mode="sent" /></ProtectedRoute>} />
               <Route path="/shortlists" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><InterestsPage mode="shortlist" /></ProtectedRoute>} />
-              <Route path="/messages" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><MessagesPage /></ProtectedRoute>} />
+              <Route path="/messages" element={<Navigate to="/dashboard" replace />} />
               <Route path="/membership" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><MembershipPage /></ProtectedRoute>} />
               <Route path="/payments" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><MembershipPage /></ProtectedRoute>} />
               <Route path="/notifications" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><NotificationsPage /></ProtectedRoute>} />

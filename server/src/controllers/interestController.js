@@ -232,8 +232,8 @@ export async function respondToInterest(req, res, next) {
         userId: interest.senderProfile.userId,
         type: 'INTEREST_ACCEPTED',
         title: 'Interest Accepted — New Match!',
-        message: `${myProfile.displayName} (${myProfile.matrimonyId}) accepted your interest. You can now message securely on the platform.`,
-        link: '/messages',
+        message: `${myProfile.displayName} (${myProfile.matrimonyId}) accepted your interest. You now have a mutual match.`,
+        link: '/dashboard',
         sendMail: true,
         userEmail: interest.senderProfile.user.email,
       });

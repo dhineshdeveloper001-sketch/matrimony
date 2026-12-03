@@ -9,7 +9,6 @@ import {
   LogIn,
   LogOut,
   Menu,
-  MessageSquare,
   Search,
   Settings,
   User,
@@ -291,7 +290,6 @@ function AppNavigation() {
       { label: 'Find Your Partner', to: '/search', icon: Search },
       { label: 'My Dashboard', to: '/dashboard', icon: LayoutDashboard },
       { label: 'My Profile', to: '/register/wizard', icon: User },
-      { label: 'Messages', to: '/messages', icon: MessageSquare },
       { label: 'Notifications', to: '/notifications', icon: Bell, showBadge: true },
       { label: 'Settings', to: '/settings', icon: Settings },
     ];

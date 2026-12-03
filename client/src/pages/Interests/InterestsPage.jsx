@@ -120,11 +120,6 @@ export default function InterestsPage({ mode = 'received' }) {
                         </button>
                       </>
                     )}
-                    {item.status === 'ACCEPTED' && (
-                      <Link to="/messages" className="btn-gold py-2 px-3.5 text-[14px]">
-                        Message
-                      </Link>
-                    )}
                   </div>
                 </div>
               );

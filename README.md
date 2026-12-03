@@ -1,13 +1,13 @@
 # Grace Christian Matrimony — Full-Stack Web Application
 
-A production-ready Christian Matrimony platform managed by a **Pastor / Church Administrator**, built with **React (Vite + Tailwind CSS + Framer Motion)**, **Node.js + Express.js**, **PostgreSQL + Prisma ORM**, **Socket.IO**, **Razorpay / Manual UPI**, **Cloudinary**, and **PDFKit**.
+A production-ready Christian Matrimony platform managed by a **Pastor / Church Administrator**, built with **React (Vite + Tailwind CSS + Framer Motion)**, **Node.js + Express.js**, **PostgreSQL + Prisma ORM**, **Razorpay / Manual UPI**, **Cloudinary**, and **PDFKit**.
 
 ---
 
 ## Architecture Overview
 
-- **Frontend (`client/`)**: React 19, Vite, Tailwind CSS, Framer Motion, React Router v7, Axios (with automatic JWT refresh interceptor), Lucide Icons, Socket.IO Client.
-- **Backend (`server/`)**: Express.js REST API, JWT access + rotating HTTP-only refresh tokens, bcrypt (cost 12), Zod validation, Helmet, CORS, rate limiting, magic-byte file verification, Socket.IO real-time messaging, PDFKit A4 biodata generator.
+- **Frontend (`client/`)**: React 19, Vite, Tailwind CSS, Framer Motion, React Router v7, Axios (with automatic JWT refresh interceptor), Lucide Icons.
+- **Backend (`server/`)**: Express.js REST API, JWT access + rotating HTTP-only refresh tokens, bcrypt (cost 12), Zod validation, Helmet, CORS, rate limiting, magic-byte file verification, PDFKit A4 biodata generator.
 - **Database (`prisma/`)**: Normalized 24+ table PostgreSQL schema (`users`, `member_profiles`, `family_details`, `spiritual_details`, `education_details`, `career_details`, `partner_preferences`, `profile_photos`, `verification_documents`, `churches`, `denominations`, `memberships`, `payment_transactions`, `interests`, `matches`, `conversations`, `messages`, `shortlists`, `notifications`, `profile_reports`, `blocked_users`, `admin_audit_logs`, `user_consents`, `refresh_tokens`, `system_settings`, `saved_searches`, `otp_verifications`).
 
 ---
@@ -93,11 +93,10 @@ npm run dev
 - `GET /membership`, `POST /membership/create-order`, `POST /membership/verify-payment`, `POST /membership/renew`, `POST /membership/manual-upi`
 - `POST /webhooks/razorpay`, `POST /webhooks/cashfree`
 
-### Search, Interests & Messaging (`/api/search`, `/api/interests`, `/api/messages`)
+### Search & Interests (`/api/search`, `/api/interests`)
 - `GET /search/featured`, `GET /search`, `GET /search/recommendations`, `GET/POST /search/saved`
 - `POST /interests`, `GET /interests/received`, `GET /interests/sent`, `PUT /interests/:id/respond`, `GET /interests/matches`
 - `GET/POST /interests/shortlist`, `POST /interests/report`, `POST /interests/block`
-- `GET /messages/conversations`, `GET /messages/:conversationId`, `POST /messages`
 
 ### Pastor / Admin (`/api/admin` — `PASTOR_ADMIN` role only)
 - `GET /admin/dashboard`, `GET /admin/analytics`
