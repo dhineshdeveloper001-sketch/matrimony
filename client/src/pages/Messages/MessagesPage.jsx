@@ -103,7 +103,7 @@ export default function MessagesPage() {
                         <div
                           className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-[15px] ${
                             isMine
-                              ? 'bg-violetPrimary text-white'
+                              ? 'bg-violetPrimary text-[var(--on-primary)]'
                               : 'bg-white dark:bg-darkCard border border-lavenderSoft dark:border-white/10 text-textLightPrimary dark:text-white'
                           }`}
                         >

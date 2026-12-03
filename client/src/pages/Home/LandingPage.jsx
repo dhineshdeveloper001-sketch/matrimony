@@ -287,16 +287,16 @@ export default function LandingPage() {
       {/* MEMBERSHIP PLAN */}
       <section id="membership" className="py-14">
         <div className="max-w-3xl mx-auto px-4 sm:px-6">
-          <div className="rounded-2xl shadow-sm p-8 sm:p-10 bg-violetDeep text-white">
+          <div className="card-elegant p-8 sm:p-10">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-goldAccent">
+                <p className="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">
                   Christian Matrimony Annual Plan
                 </p>
-                <h2 className="font-heading text-[32px] font-bold mt-2">
-                  &#8377;1,000 <span className="text-base font-normal text-white/80">/ year</span>
+                <h2 className="font-heading text-[32px] font-bold mt-2 text-[var(--text)]">
+                  &#8377;1,000 <span className="text-base font-normal text-[var(--muted)]">/ year</span>
                 </h2>
-                <ul className="mt-4 space-y-2 text-[15px] text-white/90">
+                <ul className="mt-4 space-y-2 text-[15px] text-[var(--text)]">
                   {[
                     'Create matrimonial profile',
                     'Discover Christian matches',
@@ -305,7 +305,7 @@ export default function LandingPage() {
                     'Connect with mutually interested members',
                   ].map((b) => (
                     <li key={b} className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-goldAccent shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-[var(--accent)] shrink-0" />
                       <span>{b}</span>
                     </li>
                   ))}
@@ -351,18 +351,18 @@ export default function LandingPage() {
       </section>
 
       {/* FOOTER */}
-      <footer className="bg-violetDeep text-white py-10 mt-auto">
+      <footer className="bg-[var(--surface)] border-t border-[var(--border)] text-[var(--text)] py-10 mt-auto transition-colors duration-300">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[14px]">
           <div className="flex items-center gap-2">
-            <Cross className="w-4 h-4 text-goldAccent" />
+            <Cross className="w-4 h-4 text-[var(--primary)]" />
             <span className="font-heading font-semibold">Grace Christian Matrimony</span>
           </div>
-          <div className="flex flex-wrap gap-6 text-white/80">
-            <Link to="/legal/privacy" className="hover:text-white">Privacy Policy</Link>
-            <Link to="/legal/terms" className="hover:text-white">Terms</Link>
-            <Link to="/legal/refund" className="hover:text-white">Refund Policy</Link>
+          <div className="flex flex-wrap gap-6 text-[var(--muted)]">
+            <Link to="/legal/privacy" className="hover:text-[var(--primary)]">Privacy Policy</Link>
+            <Link to="/legal/terms" className="hover:text-[var(--primary)]">Terms</Link>
+            <Link to="/legal/refund" className="hover:text-[var(--primary)]">Refund Policy</Link>
           </div>
-          <p className="text-white/70 text-[13px]">
+          <p className="text-[var(--muted)] text-[13px]">
             &copy; {new Date().getFullYear()} Grace Christian Matrimony
           </p>
         </div>

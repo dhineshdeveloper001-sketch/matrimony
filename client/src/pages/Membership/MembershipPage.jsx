@@ -82,31 +82,31 @@ export default function MembershipPage() {
         )}
 
         {/* Single Clean Membership Plan */}
-        <div className="rounded-2xl shadow-sm p-7 sm:p-8 bg-violetDeep text-white space-y-5">
+        <div className="card-elegant p-7 sm:p-8 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-goldAccent">
+              <p className="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">
                 Christian Matrimony Annual Plan
               </p>
-              <h2 className="font-heading text-[32px] font-bold mt-1">
+              <h2 className="font-heading text-[32px] font-bold mt-1 text-[var(--text)]">
                 &#8377;{AMOUNT_INR.toLocaleString('en-IN')}{' '}
-                <span className="text-base font-normal text-white/80">/ year</span>
+                <span className="text-base font-normal text-[var(--muted)]">/ year</span>
               </h2>
             </div>
             <div className="text-left sm:text-right">
-              <p className="text-[13px] text-white/75">Current Status</p>
-              <p className="font-semibold text-[16px] text-goldAccent">
+              <p className="text-[13px] text-[var(--muted)]">Current Status</p>
+              <p className="font-semibold text-[16px] text-[var(--primary)]">
                 {current?.status?.replace('_', ' ') || 'PENDING PAYMENT'}
               </p>
               {current?.expiryDate && (
-                <p className="text-[13px] text-white/85 mt-0.5">
+                <p className="text-[13px] text-[var(--muted)] mt-0.5">
                   Expires on {new Date(current.expiryDate).toLocaleDateString('en-IN')}
                 </p>
               )}
             </div>
           </div>
 
-          <ul className="space-y-2.5 text-[15px] text-white/90 pt-2 border-t border-white/15">
+          <ul className="space-y-2.5 text-[15px] text-[var(--text)] pt-2 border-t border-[var(--border)]">
             {[
               'Create matrimonial profile',
               'Discover Christian matches',
@@ -115,7 +115,7 @@ export default function MembershipPage() {
               'Connect with mutually interested members',
             ].map((b) => (
               <li key={b} className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-goldAccent shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[var(--accent)] shrink-0" />
                 <span>{b}</span>
               </li>
             ))}

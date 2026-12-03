@@ -54,7 +54,7 @@ export default function InterestsPage({ mode = 'received' }) {
                 onClick={() => setTab(t.id)}
                 className={`px-4 py-2 rounded-xl text-[14px] font-semibold transition ${
                   tab === t.id
-                    ? 'bg-violetPrimary text-white'
+                    ? 'bg-violetPrimary text-[var(--on-primary)]'
                     : 'bg-white dark:bg-darkCard text-textLightSecondary dark:text-textDarkSecondary border border-lavenderSoft dark:border-white/10'
                 }`}
               >

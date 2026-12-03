@@ -78,7 +78,7 @@ export default function EmailVerification({
       className="space-y-5"
     >
       <div className="p-4 rounded-2xl bg-lavenderSoft/70 dark:bg-white/10 border border-violetPrimary/20 text-center">
-        <div className="w-11 h-11 rounded-full bg-violetPrimary text-white flex items-center justify-center mx-auto mb-2.5">
+        <div className="w-11 h-11 rounded-full bg-violetPrimary text-[var(--on-primary)] flex items-center justify-center mx-auto mb-2.5">
           <MailCheck className="w-5 h-5" />
         </div>
         <h2 className="font-heading text-xl font-bold text-violetDeep dark:text-white">

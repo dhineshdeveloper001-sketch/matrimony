@@ -67,7 +67,7 @@ export default function MemberLayout({ children }) {
               onClick={() => setOpen(false)}
               className={`flex items-center gap-3 px-4 py-3 rounded-xl text-[15px] font-medium transition ${
                 active
-                  ? 'bg-violetPrimary text-white'
+                  ? 'bg-violetPrimary text-[var(--on-primary)]'
                   : 'text-textLightSecondary dark:text-textDarkSecondary hover:bg-lavenderSoft/70 dark:hover:bg-white/10 hover:text-violetDeep dark:hover:text-white'
               }`}
             >

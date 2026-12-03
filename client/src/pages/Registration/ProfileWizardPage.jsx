@@ -296,7 +296,7 @@ export default function ProfileWizardPage() {
               onClick={() => setStep(s.id)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[14px] font-medium border transition ${
                 step === s.id
-                  ? 'bg-violetPrimary text-white border-violetPrimary'
+                  ? 'bg-violetPrimary text-[var(--on-primary)] border-violetPrimary'
                   : step > s.id
                   ? 'bg-lavenderSoft dark:bg-white/10 text-violetDeep dark:text-goldAccent border-transparent'
                   : 'bg-white dark:bg-darkCard text-textLightSecondary dark:text-textDarkSecondary border-lavenderSoft dark:border-white/10'
@@ -495,7 +495,7 @@ export default function ProfileWizardPage() {
                           onClick={() => toggleDenom(d)}
                           className={`px-3.5 py-1.5 rounded-full text-[14px] font-medium border transition ${
                             preferences.preferredDenominations?.includes(d)
-                              ? 'bg-violetPrimary text-white border-violetPrimary'
+                              ? 'bg-violetPrimary text-[var(--on-primary)] border-violetPrimary'
                               : 'bg-white dark:bg-darkBg text-textLightPrimary dark:text-textDarkSecondary border-lavenderSoft dark:border-white/15'
                           }`}
                         >

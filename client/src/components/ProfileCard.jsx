@@ -91,7 +91,7 @@ export default function ProfileCard({
           <div className="pt-3 border-t border-lavenderSoft dark:border-white/10 flex items-center gap-2.5">
             <Link
               to={`/profiles/${profile.id}`}
-              className="flex-1 text-center py-2.5 px-4 rounded-xl bg-violetPrimary text-white text-[14px] font-semibold hover:bg-violetDeep transition"
+              className="flex-1 text-center py-2.5 px-4 rounded-xl bg-violetPrimary text-[var(--on-primary)] text-[14px] font-semibold hover:bg-violetDeep hover:text-white transition"
             >
               View Profile
             </Link>
