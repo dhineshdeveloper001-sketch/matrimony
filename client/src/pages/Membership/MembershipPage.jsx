@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Smartphone, QrCode, Upload } from 'lucide-react';
+import { CheckCircle2, Smartphone, Upload } from 'lucide-react';
 import MemberLayout from '../../layouts/MemberLayout';
 import api from '../../services/api';
 
@@ -160,7 +160,6 @@ export default function MembershipPage() {
             onClick={handleSubscribeClick}
             className="btn-gold px-7 py-3.5"
           >
-            {!isTestMode && <QrCode className="w-4 h-4" />}
             {submitting
               ? 'Activating...'
               : current?.status === 'ACTIVE'
@@ -194,26 +193,17 @@ export default function MembershipPage() {
           )}
         </div>
 
-        {/* QR & Direct GPay Payment Section (only when test mode is disabled) */}
+        {/* Direct GPay / UPI Payment Section (only when test mode is disabled) */}
         {!isTestMode && showPayment && (
           <div className="card-elegant p-6 sm:p-7 grid sm:grid-cols-2 gap-6 items-center">
             <div className="space-y-3 text-center sm:text-left">
               <p className="text-[14px] font-semibold text-violetPrimary dark:text-goldAccent flex items-center justify-center sm:justify-start gap-1.5">
-                <QrCode className="w-4 h-4" /> Scan QR or Pay with GPay
+                <Smartphone className="w-4 h-4" /> Pay with GPay / UPI
               </p>
               <p className="text-[16px] font-bold text-violetDeep dark:text-white">{payeeName}</p>
               <p className="text-[14px] text-textLightSecondary dark:text-textDarkSecondary">
                 UPI ID: <strong>{upiId}</strong> &bull; Amount: <strong>&#8377;{AMOUNT_INR}</strong>
               </p>
-              <img
-                src="/images/upi-qr.jpg"
-                alt="GPay UPI QR Code"
-                width={208}
-                height={289}
-                className="w-52 h-auto mx-auto sm:mx-0 rounded-2xl border border-lavenderSoft dark:border-white/15 shadow-sm"
-                loading="lazy"
-                decoding="async"
-              />
               <a
                 href={gpayDeepLink}
                 className="btn-primary w-full sm:w-auto inline-flex items-center justify-center gap-2"
@@ -228,7 +218,7 @@ export default function MembershipPage() {
                   Confirm Your Payment
                 </h3>
                 <p className="text-[14px] text-textLightSecondary dark:text-textDarkSecondary mt-1">
-                  After paying &#8377;{AMOUNT_INR} via GPay or QR, enter your 12-digit UTR / UPI reference number for Pastor verification.
+                  After paying &#8377;{AMOUNT_INR} via GPay / UPI, enter your 12-digit UTR / UPI reference number for Pastor verification.
                 </p>
               </div>
               <div>
