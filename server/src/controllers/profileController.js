@@ -322,7 +322,12 @@ export async function submitProfile(req, res, next) {
     });
 
     const completedPayment = await prisma.paymentTransaction.findFirst({
-      where: { userId: req.user.id, status: 'SUCCESS' },
+      where: {
+        userId: req.user.id,
+        // Test-mode transactions intentionally activate membership without a
+        // real gateway payment, so they must also queue the profile for review.
+        status: { in: ['SUCCESS', 'TEST_MODE'] },
+      },
     });
 
     const nextStatus = completedPayment ? 'PENDING_APPROVAL' : 'PENDING_PAYMENT';

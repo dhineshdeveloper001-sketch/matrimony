@@ -386,9 +386,22 @@ export async function approveProfile(req, res, next) {
       });
     });
 
-    const membership = await syncMembershipAfterPaymentAndApproval({
+    let membership = await syncMembershipAfterPaymentAndApproval({
       userId: profile.userId,
     });
+
+    // Test-mode memberships are activated directly, without a SUCCESS gateway
+    // transaction. Preserve that active membership when the Pastor approves.
+    if (!membership) {
+      membership = await prisma.membership.findFirst({
+        where: {
+          userId: profile.userId,
+          status: 'ACTIVE',
+          expiryDate: { gt: new Date() },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+    }
 
     await logAdminAction({
       adminId: req.user.id,
