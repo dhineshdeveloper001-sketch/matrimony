@@ -14,13 +14,15 @@
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('sacredvows-theme');
-          if (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-            saved = 'slate';
+          var savedPalette = localStorage.getItem('sacredvows-theme') || 'lavender';
+          var savedMode = localStorage.getItem('sacredvows-mode');
+          if (!savedMode && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            savedMode = 'dark';
           }
-          var palette = saved || 'lavender';
-          document.documentElement.setAttribute('data-palette', palette);
-          if (palette === 'slate') {
+          var mode = savedMode === 'dark' ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-palette', savedPalette);
+          document.documentElement.setAttribute('data-mode', mode);
+          if (mode === 'dark') {
             document.documentElement.classList.add('dark');
           } else {
             document.documentElement.classList.remove('dark');

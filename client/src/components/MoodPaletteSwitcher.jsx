@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Palette, X } from 'lucide-react';
+import { Palette, Sun, Moon, X } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 
 export default function MoodPaletteSwitcher() {
-  const { palette, setPalette, palettes } = useTheme();
+  const { palette, setPalette, theme, setTheme, palettes } = useTheme();
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
 
@@ -31,16 +31,19 @@ export default function MoodPaletteSwitcher() {
         <div
           id="mood-palette-panel"
           role="dialog"
-          aria-label="Mood-based color theme switcher"
-          className="mb-3 w-72 max-h-[70vh] overflow-y-auto rounded-2xl shadow-xl p-3 border"
+          aria-label="Dual theme settings"
+          className="mb-3 w-72 max-h-[75vh] overflow-y-auto rounded-2xl shadow-xl p-3.5 border"
           style={{
             backgroundColor: 'var(--surface)',
             borderColor: 'var(--border)',
             color: 'var(--text)',
           }}
         >
-          <div className="flex items-center justify-between px-2 pb-2 mb-2 border-b" style={{ borderColor: 'var(--border)' }}>
-            <span className="font-heading font-semibold text-sm">Mood Color Palettes</span>
+          <div
+            className="flex items-center justify-between pb-2.5 mb-3 border-b"
+            style={{ borderColor: 'var(--border)' }}
+          >
+            <span className="font-heading font-semibold text-sm">Theme &amp; Mood</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -51,6 +54,38 @@ export default function MoodPaletteSwitcher() {
             </button>
           </div>
 
+          {/* Independent Light / Dark Mode Switch */}
+          <div
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl mb-3 border"
+            style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
+          >
+            <button
+              type="button"
+              aria-pressed={theme === 'light'}
+              onClick={() => setTheme('light')}
+              className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition"
+              style={{
+                backgroundColor: theme === 'light' ? 'var(--primary)' : 'transparent',
+                color: theme === 'light' ? 'var(--on-primary)' : 'var(--text)',
+              }}
+            >
+              <Sun className="w-3.5 h-3.5" /> Light
+            </button>
+            <button
+              type="button"
+              aria-pressed={theme === 'dark'}
+              onClick={() => setTheme('dark')}
+              className="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition"
+              style={{
+                backgroundColor: theme === 'dark' ? 'var(--primary)' : 'transparent',
+                color: theme === 'dark' ? 'var(--on-primary)' : 'var(--text)',
+              }}
+            >
+              <Moon className="w-3.5 h-3.5" /> Dark
+            </button>
+          </div>
+
+          {/* 8 Color Palettes */}
           <div className="space-y-1.5">
             {palettes.map((item) => {
               const active = palette === item.key;
@@ -59,11 +94,8 @@ export default function MoodPaletteSwitcher() {
                   key={item.key}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => {
-                    setPalette(item.key);
-                    setOpen(false);
-                  }}
-                  className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition"
+                  onClick={() => setPalette(item.key)}
+                  className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition"
                   style={{
                     backgroundColor: active ? 'var(--primary-soft)' : 'transparent',
                     border: active ? '2px solid var(--primary)' : '1px solid transparent',
@@ -94,8 +126,8 @@ export default function MoodPaletteSwitcher() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="mood-palette-panel"
-        aria-label="Open mood color palette switcher"
-        title="Change mood color palette"
+        aria-label="Open theme and mood settings"
+        title="Theme & Mood Settings"
         className="w-12 h-12 rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2"
         style={{
           backgroundColor: 'var(--primary)',
