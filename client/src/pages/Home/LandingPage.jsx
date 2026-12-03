@@ -8,12 +8,10 @@ import {
   Lock,
   CheckCircle2,
   ChevronDown,
-  Menu,
-  X,
 } from 'lucide-react';
 import api from '../../services/api';
 import ProfileCard from '../../components/ProfileCard';
-import ThemeToggle from '../../components/ThemeToggle';
+import AppNavigation from '../../components/AppNavigation';
 import GoogleContinueButton from '../../components/GoogleContinueButton';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -48,7 +46,6 @@ const FAQS = [
 export default function LandingPage() {
   const { user } = useAuth();
   const [featured, setFeatured] = useState([]);
-  const [mobileMenu, setMobileMenu] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
   const [googleError, setGoogleError] = useState('');
 
@@ -60,74 +57,9 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-lightBg dark:bg-darkBg text-textLightPrimary dark:text-white transition-colors duration-200">
-      {/* NAVBAR */}
-      <header
-        className="sticky top-0 z-40 backdrop-blur border-b"
-        style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
-      >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-violetDeep flex items-center justify-center text-goldAccent">
-              <Cross className="w-5 h-5" />
-            </div>
-            <span className="font-heading font-bold text-lg text-violetDeep dark:text-white">
-              Grace Matrimony
-            </span>
-          </Link>
-
-          <nav className="hidden md:flex items-center gap-7 text-[15px] font-medium text-textLightSecondary dark:text-textDarkSecondary">
-            <a href="#home" className="hover:text-violetPrimary dark:hover:text-white transition">Home</a>
-            <Link to="/search" className="hover:text-violetPrimary dark:hover:text-white transition">Find Matches</Link>
-            <a href="#about" className="hover:text-violetPrimary dark:hover:text-white transition">About</a>
-            <a href="#membership" className="hover:text-violetPrimary dark:hover:text-white transition">Membership</a>
-          </nav>
-
-          <div className="hidden md:flex items-center gap-3">
-            <ThemeToggle />
-            {user ? (
-              <Link
-                to={
-                  user.role === 'PASTOR_ADMIN'
-                    ? '/admin/dashboard'
-                    : user.hasCompletedRegistration
-                    ? '/dashboard'
-                    : '/welcome'
-                }
-                className="btn-primary py-2 px-4 text-[14px]"
-              >
-                {user.hasCompletedRegistration ? 'Dashboard' : 'Register Now'}
-              </Link>
-            ) : (
-              <Link to="/login" className="btn-outline py-2 px-4 text-[14px]">Login</Link>
-            )}
-          </div>
-
-          <div className="md:hidden flex items-center gap-2">
-            <ThemeToggle />
-            <button
-              className="p-2 rounded-lg text-violetDeep dark:text-white"
-              onClick={() => setMobileMenu(!mobileMenu)}
-              aria-label="Toggle Menu"
-            >
-              {mobileMenu ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
-          </div>
-        </div>
-
-        {mobileMenu && (
-          <div className="md:hidden bg-white dark:bg-darkCard border-t border-lavenderSoft dark:border-white/10 px-4 py-4 space-y-3 text-[15px]">
-            <a href="#home" onClick={() => setMobileMenu(false)} className="block font-medium">Home</a>
-            <Link to="/search" onClick={() => setMobileMenu(false)} className="block font-medium">Find Matches</Link>
-            <a href="#about" onClick={() => setMobileMenu(false)} className="block font-medium">About</a>
-            <a href="#membership" onClick={() => setMobileMenu(false)} className="block font-medium">Membership</a>
-            <div className="pt-2 flex gap-3">
-              <Link to="/login" className="btn-outline flex-1 text-center py-2.5">Login</Link>
-              <Link to="/register" className="btn-primary flex-1 text-center py-2.5">Register</Link>
-            </div>
-          </div>
-        )}
-      </header>
+    <div className="min-h-screen flex flex-col bg-lightBg dark:bg-darkBg text-textLightPrimary dark:text-white transition-colors duration-200 overflow-x-hidden">
+      <AppNavigation />
+      <div className="lg:pl-[250px] flex-1 min-w-0 flex flex-col">
 
       {/* HERO SECTION */}
       <section
@@ -367,6 +299,7 @@ export default function LandingPage() {
           </p>
         </div>
       </footer>
+      </div>
     </div>
   );
 }
