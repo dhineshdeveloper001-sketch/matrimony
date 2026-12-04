@@ -57,7 +57,7 @@ export default function App() {
 
               {/* Member & Parent/Guardian */}
               <Route path="/dashboard" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><MemberDashboardPage /></ProtectedRoute>} />
-              <Route path="/my-profile" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><MemberDashboardPage /></ProtectedRoute>} />
+              <Route path="/my-profile" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><ProfileDetailPage /></ProtectedRoute>} />
               <Route path="/register/wizard" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><ProfileWizardPage /></ProtectedRoute>} />
               <Route path="/search" element={<ProtectedRoute allowedRoles={[...MEMBER_ROLES, ...ADMIN_ROLES]}><FindMatchesPage /></ProtectedRoute>} />
               <Route path="/recommended" element={<ProtectedRoute allowedRoles={MEMBER_ROLES}><MemberDashboardPage /></ProtectedRoute>} />

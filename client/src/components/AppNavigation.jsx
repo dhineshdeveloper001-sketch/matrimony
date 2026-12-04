@@ -298,7 +298,7 @@ function AppNavigation() {
       { label: 'Home', to: '/', icon: Home },
       { label: 'Find Your Partner', to: '/search', icon: Search },
       { label: 'My Dashboard', to: '/dashboard', icon: LayoutDashboard },
-      { label: 'My Profile', to: '/register/wizard', icon: User },
+      { label: 'My Profile', to: '/my-profile', icon: User },
       { label: 'Notifications', to: '/notifications', icon: Bell, showBadge: true },
       { label: 'Settings', to: '/settings', icon: Settings },
     ];
