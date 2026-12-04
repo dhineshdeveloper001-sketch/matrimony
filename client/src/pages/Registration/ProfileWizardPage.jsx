@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Check, ChevronLeft, ChevronRight, Upload, Trash2 } from 'lucide-react';
 import MemberLayout from '../../layouts/MemberLayout';
 import api from '../../services/api';
@@ -30,6 +29,7 @@ export default function ProfileWizardPage() {
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState('');
   const [profileStatus, setProfileStatus] = useState('DRAFT');
+  const [profileExists, setProfileExists] = useState(false);
 
   const [personal, setPersonal] = useState({
     fullName: user?.fullName || '',
@@ -73,6 +73,11 @@ export default function ProfileWizardPage() {
     confirmNoGuarantee: false,
   });
 
+  const membershipActive = user?.memberships?.[0]?.status === 'ACTIVE';
+  const isEditingProfile =
+    profileExists ||
+    ['APPROVED', 'PENDING_APPROVAL', 'CORRECTION_REQUESTED', 'REJECTED'].includes(profileStatus);
+
   useEffect(() => {
     const savedStep1 = localStorage.getItem('cm_wizard_step1');
     if (savedStep1) {
@@ -95,6 +100,7 @@ export default function ProfileWizardPage() {
       .then((res) => {
         const p = res.data?.data;
         if (!p || !mounted) return;
+        setProfileExists(true);
         setProfileStatus(p.profileStatus || 'DRAFT');
         setPersonal((prev) => ({
           ...prev,
@@ -229,6 +235,7 @@ export default function ProfileWizardPage() {
 
       if (Object.keys(payload).length > 0) {
         await api.put('/profiles/me', payload);
+        setProfileExists(true);
         await refreshUser();
       }
       setStep(nextStep);
@@ -268,9 +275,14 @@ export default function ProfileWizardPage() {
     setError('');
     setSaving(true);
     try {
-      await api.post('/profiles/submit', consents);
+      const res = await api.post('/profiles/submit', consents);
       await refreshUser();
-      navigate('/membership');
+      const nextStatus = res.data?.data?.profileStatus;
+      if (membershipActive || nextStatus === 'PENDING_APPROVAL') {
+        navigate('/dashboard');
+      } else {
+        navigate('/membership');
+      }
     } catch (err) {
       setError(
         err.response?.data?.errors?.[0]?.message ||
@@ -335,10 +347,10 @@ export default function ProfileWizardPage() {
             Step {Math.min(5, step)} of 5
           </p>
           <h1 className="font-heading text-[28px] sm:text-[32px] font-bold text-violetDeep dark:text-white mt-1">
-            {profileStatus === 'APPROVED'
-              ? 'Edit Your Profile'
-              : profileStatus === 'PENDING_APPROVAL'
-                ? 'Review Your Profile'
+            {profileStatus === 'CORRECTION_REQUESTED'
+              ? 'Update Your Profile'
+              : isEditingProfile
+                ? 'Edit Your Profile'
                 : 'Complete Your Profile'}
           </h1>
         </div>
@@ -347,6 +359,19 @@ export default function ProfileWizardPage() {
           <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 text-emerald-800 text-[13px] dark:bg-emerald-950/40 dark:text-emerald-200">
             Your profile is approved and active. Your saved details are loaded below; update them only if something
             needs to change.
+          </div>
+        )}
+
+        {profileStatus === 'PENDING_APPROVAL' && (
+          <div className="mb-5 p-3.5 rounded-xl bg-amber-50 text-amber-800 text-[13px] dark:bg-amber-950/40 dark:text-amber-200">
+            Your profile is with the Pastor for review. You can still update your saved details; resubmitting keeps it
+            in the approval queue.
+          </div>
+        )}
+
+        {profileStatus === 'CORRECTION_REQUESTED' && (
+          <div className="mb-5 p-3.5 rounded-xl bg-rose-50 text-rose-800 text-[13px] dark:bg-rose-950/40 dark:text-rose-200">
+            The Pastor has requested changes. Update the details below and resubmit your profile for approval.
           </div>
         )}
 
@@ -389,14 +414,7 @@ export default function ProfileWizardPage() {
         )}
 
         <div className="card-elegant p-6 sm:p-8">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -10 }}
-              transition={{ duration: 0.2 }}
-            >
+          <div key={step} className="animate-step-in">
               {step === 2 && (
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -647,12 +665,17 @@ export default function ProfileWizardPage() {
                   </div>
 
                   <button type="submit" disabled={saving} className="btn-gold w-full py-3.5">
-                    {saving ? 'Submitting...' : 'Submit Profile & Continue to Membership'}
+                    {saving
+                      ? 'Submitting...'
+                      : membershipActive
+                        ? isEditingProfile
+                          ? 'Save & Resubmit for Approval'
+                          : 'Submit Profile for Approval'
+                        : 'Submit Profile & Continue to Membership'}
                   </button>
                 </form>
               )}
-            </motion.div>
-          </AnimatePresence>
+          </div>
 
           {step < 6 && (
             <div className="mt-8 pt-5 border-t border-lavenderSoft dark:border-white/10 flex items-center justify-between">

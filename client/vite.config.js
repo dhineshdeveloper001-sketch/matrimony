@@ -11,7 +11,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          motion: ['framer-motion'],
           icons: ['lucide-react'],
           'google-auth': ['@react-oauth/google'],
           http: ['axios'],

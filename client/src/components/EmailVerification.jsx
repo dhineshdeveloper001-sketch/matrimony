@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import { MailCheck, RefreshCw, ShieldCheck, Loader2 } from 'lucide-react';
 import OTPInput from './OTPInput';
 import api from '../services/api';
@@ -71,12 +70,7 @@ export default function EmailVerification({
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-      className="space-y-5"
-    >
+    <div className="space-y-5 animate-fade-up-sm">
       <div className="p-4 rounded-2xl bg-lavenderSoft/70 dark:bg-white/10 border border-violetPrimary/20 text-center">
         <div className="w-11 h-11 rounded-full bg-violetPrimary text-[var(--on-primary)] flex items-center justify-center mx-auto mb-2.5">
           <MailCheck className="w-5 h-5" />
@@ -142,6 +136,6 @@ export default function EmailVerification({
             : 'Resend OTP'}
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 }

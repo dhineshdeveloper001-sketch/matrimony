@@ -341,6 +341,7 @@ model MemberProfile {
   @@index([district, state])
   @@index([matrimonyId])
   @@index([profileStatus])
+  @@index([profileStatus, visibilityMode, createdAt])
   @@map("member_profiles")
 }
 
@@ -519,6 +520,7 @@ model Membership {
   payment PaymentTransaction? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
 
   @@index([userId, status])
+  @@index([userId, status, expiryDate])
   @@index([expiryDate])
   @@map("memberships")
 }
@@ -661,6 +663,7 @@ model Notification {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isRead])
+  @@index([userId, createdAt])
   @@map("notifications")
 }
 

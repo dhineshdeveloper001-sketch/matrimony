@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Cross, Eye, EyeOff, Lock } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { useAuth } from '../../contexts/AuthContext';
 import ThemeToggle from '../../components/ThemeToggle';
 import GoogleContinueButton from '../../components/GoogleContinueButton';
@@ -40,11 +39,7 @@ export default function LoginPage() {
         <ThemeToggle />
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md card-elegant p-7 sm:p-8"
-      >
+      <div className="w-full max-w-md card-elegant p-7 sm:p-8 animate-fade-up">
         <div className="text-center mb-6">
           <Link
             to="/"
@@ -134,7 +129,7 @@ export default function LoginPage() {
             Create Profile
           </Link>
         </p>
-      </motion.div>
+      </div>
     </main>
   );
 }

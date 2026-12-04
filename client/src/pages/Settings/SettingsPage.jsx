@@ -57,7 +57,12 @@ export default function SettingsPage() {
   };
 
   const deleteAccount = async () => {
-    if (!window.confirm('Are you sure you want to deactivate and delete your account? This cannot be undone.')) return;
+    if (
+      !window.confirm(
+        'Deactivate your account? Your profile will be hidden and you will be signed out. You can restore it later by signing in again with the same email/mobile and password.'
+      )
+    )
+      return;
     setBusy(true);
     setError('');
     try {
@@ -137,7 +142,8 @@ export default function SettingsPage() {
         <div className="card-elegant p-4 sm:p-6 space-y-4">
           <h2 className="font-heading text-[18px] sm:text-lg font-bold text-[var(--text)]">DPDP Act Data Rights</h2>
           <p className="text-[13px] text-[var(--muted)]">
-            Download a copy of your personal, spiritual, and payment data, or deactivate your account.
+            Download a copy of your personal, spiritual, and payment data, or deactivate your account. Deactivation
+            hides your profile and signs you out; signing in again with the same credentials restores access.
           </p>
           <div className="flex flex-col sm:flex-row gap-2.5">
             <button onClick={exportData} className="btn-outline text-[13px] py-3">
@@ -148,7 +154,7 @@ export default function SettingsPage() {
               disabled={busy}
               className="btn-outline text-[13px] py-3 text-rose-700 border-rose-200 dark:text-rose-300 dark:border-rose-900 disabled:opacity-60"
             >
-              <Trash2 className="w-4 h-4" /> Delete / Deactivate Account
+              <Trash2 className="w-4 h-4" /> Deactivate Account
             </button>
           </div>
         </div>

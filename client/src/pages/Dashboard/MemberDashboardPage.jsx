@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   ArrowRight,
   CheckCircle2,
@@ -18,9 +17,9 @@ import { useAuth } from '../../contexts/AuthContext';
 
 const PROFILE_STATUS_MESSAGES = {
   DRAFT: {
-    title: 'Complete your profile',
-    body: 'Add your basic, education, spiritual, family, and partner preference details to submit for Pastor approval.',
-    action: 'Continue Profile',
+    title: 'Edit your profile',
+    body: 'Your saved profile is ready to update. Add any missing details and submit it for Pastor approval.',
+    action: 'Edit Profile',
     to: '/register/wizard',
   },
   PENDING_PAYMENT: {
@@ -31,9 +30,9 @@ const PROFILE_STATUS_MESSAGES = {
   },
   PENDING_APPROVAL: {
     title: 'Profile awaiting Pastor approval',
-    body: 'Your profile has been submitted. The Pastor will review it shortly. Recommendations and interests unlock after approval.',
-    action: 'View Membership',
-    to: '/membership',
+    body: 'Your profile has been submitted. The Pastor will review it shortly. You can still edit your details before approval.',
+    action: 'Edit Profile',
+    to: '/register/wizard',
   },
   CORRECTION_REQUESTED: {
     title: 'Correction requested',
@@ -44,9 +43,9 @@ const PROFILE_STATUS_MESSAGES = {
   APPROVED: null,
   REJECTED: {
     title: 'Profile not approved',
-    body: 'Please contact the Church Administrator for guidance before resubmitting.',
-    action: 'Account Settings',
-    to: '/settings',
+    body: 'Please correct the details below or contact the Church Administrator for guidance before resubmitting.',
+    action: 'Edit Profile',
+    to: '/register/wizard',
   },
   SUSPENDED: {
     title: 'Profile suspended',
@@ -147,38 +146,61 @@ export default function MemberDashboardPage() {
     }
   };
 
-  const profileStatus = profile?.profileStatus;
-  const statusMessage = PROFILE_STATUS_MESSAGES[profileStatus] || null;
   const membershipActive = membership?.status === 'ACTIVE';
+  const rawProfileStatus = profile?.profileStatus;
+  // A paid/active membership can briefly outpace the stored profile status.
+  // Treat it as awaiting approval so paid members never see "payment pending".
+  const profileStatus =
+    membershipActive && rawProfileStatus === 'PENDING_PAYMENT'
+      ? 'PENDING_APPROVAL'
+      : rawProfileStatus;
+  const statusMessage = PROFILE_STATUS_MESSAGES[profileStatus] || null;
   const hasRecommendationsAccess = membershipActive && profileStatus === 'APPROVED';
 
-  const emptyRecommendation = !hasRecommendationsAccess
-    ? profileStatus === 'PENDING_APPROVAL'
-      ? {
-          title: 'Your profile is awaiting Pastor approval.',
-          body: 'Recommendations and interest requests unlock as soon as your profile is approved.',
-          action: 'View Membership',
-          to: '/membership',
-        }
-      : profileStatus === 'PENDING_PAYMENT'
-      ? {
-          title: 'Membership payment is pending.',
-          body: 'Complete your annual membership to submit your profile for Pastor approval.',
-          action: 'View Membership',
-          to: '/membership',
-        }
-      : {
-          title: 'Complete your profile to unlock matches.',
-          body: 'A complete, approved profile with an active membership is required to browse matches.',
-          action: 'Continue Profile',
-          to: '/register/wizard',
-        }
-    : {
-        title: 'No recommendations right now.',
-        body: 'New Pastor-approved Christian profiles will appear here as they join. You can also refine your search.',
-        action: 'Find Matches',
-        to: '/search',
-      };
+  let emptyRecommendation;
+  if (hasRecommendationsAccess) {
+    emptyRecommendation = {
+      title: 'No recommendations right now.',
+      body: 'New Pastor-approved Christian profiles will appear here as they join. You can also refine your search.',
+      action: 'Find Matches',
+      to: '/search',
+    };
+  } else if (!profileStatus) {
+    emptyRecommendation = {
+      title: 'Complete your profile to unlock matches.',
+      body: 'A complete, approved profile with an active membership is required to browse matches.',
+      action: 'Complete Profile',
+      to: '/register/wizard',
+    };
+  } else if (profileStatus === 'APPROVED') {
+    emptyRecommendation = {
+      title: 'Activate your membership to unlock matches.',
+      body: 'Your profile is approved. Activate your annual membership to browse and connect with matches.',
+      action: 'View Membership',
+      to: '/membership',
+    };
+  } else if (profileStatus === 'PENDING_APPROVAL') {
+    emptyRecommendation = {
+      title: 'Your profile is awaiting Pastor approval.',
+      body: 'Recommendations and interest requests unlock as soon as your profile is approved. You can still update your saved details.',
+      action: 'Edit Profile',
+      to: '/register/wizard',
+    };
+  } else if (profileStatus === 'PENDING_PAYMENT') {
+    emptyRecommendation = {
+      title: 'Membership payment is pending.',
+      body: 'Complete your annual membership to submit your profile for Pastor approval.',
+      action: 'View Membership',
+      to: '/membership',
+    };
+  } else {
+    emptyRecommendation = {
+      title: 'Edit and submit your profile.',
+      body: 'Your profile is saved. Update any details you need, then submit it for Pastor approval. Recommendations unlock after approval.',
+      action: 'Edit Profile',
+      to: '/register/wizard',
+    };
+  }
 
   if (authError) {
     return (
@@ -198,11 +220,7 @@ export default function MemberDashboardPage() {
 
   return (
     <MemberLayout>
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="space-y-6 sm:space-y-8"
-      >
+      <div className="space-y-6 sm:space-y-8 animate-fade-up">
         <div>
           <h1 className="font-heading text-[25px] sm:text-[34px] font-bold text-[var(--text)]">
             Welcome, {user?.fullName?.split(' ')[0] || 'Member'}
@@ -356,7 +374,7 @@ export default function MemberDashboardPage() {
             </div>
           )}
         </div>
-      </motion.div>
+      </div>
     </MemberLayout>
   );
 }

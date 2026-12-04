@@ -1,5 +1,16 @@
 import prisma from '../config/prisma.js';
 
+export async function getUnreadCount(req, res, next) {
+  try {
+    const unreadCount = await prisma.notification.count({
+      where: { userId: req.user.id, isRead: false },
+    });
+    return res.json({ success: true, data: { unreadCount } });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function getNotifications(req, res, next) {
   try {
     const [items, unreadCount] = await Promise.all([

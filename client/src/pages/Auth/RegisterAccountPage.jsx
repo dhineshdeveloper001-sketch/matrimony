@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Cross, ShieldAlert } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { useAuth } from '../../contexts/AuthContext';
 import ThemeToggle from '../../components/ThemeToggle';
 import EmailVerification from '../../components/EmailVerification';
@@ -104,11 +103,7 @@ export default function RegisterAccountPage() {
         <ThemeToggle />
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="max-w-xl mx-auto card-elegant p-6 sm:p-8"
-      >
+      <div className="max-w-xl mx-auto card-elegant p-6 sm:p-8 animate-fade-up">
         <div className="text-center mb-6">
           <Link to="/" className="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-violetDeep text-goldAccent mb-3">
             <Cross className="w-5 h-5" />
@@ -278,7 +273,7 @@ export default function RegisterAccountPage() {
             Login
           </Link>
         </p>
-      </motion.div>
+      </div>
     </div>
   );
 }

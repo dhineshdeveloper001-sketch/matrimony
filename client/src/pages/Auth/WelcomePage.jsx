@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { Cross, ArrowRight, CheckCircle2, LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import ThemeToggle from '../../components/ThemeToggle';
@@ -36,11 +35,7 @@ export default function WelcomePage() {
         </button>
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-lg card-elegant p-8 text-center space-y-5"
-      >
+      <div className="w-full max-w-lg card-elegant p-8 text-center space-y-5 animate-fade-up">
         <div className="w-14 h-14 rounded-2xl bg-violetDeep text-goldAccent flex items-center justify-center mx-auto">
           <Cross className="w-7 h-7" />
         </div>
@@ -67,7 +62,7 @@ export default function WelcomePage() {
         <Link to="/register/wizard" className="btn-primary w-full py-3.5 text-[16px]">
           Register Now <ArrowRight className="w-5 h-5" />
         </Link>
-      </motion.div>
+      </div>
     </div>
   );
 }

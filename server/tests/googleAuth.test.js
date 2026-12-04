@@ -9,7 +9,6 @@ const mockPrisma = vi.hoisted(() => {
     user: {
       findFirst: vi.fn(({ where }) => {
         const match = store.users.find((u) => {
-          if (u.deletedAt) return false;
           if (where.OR) {
             return where.OR.some(
               (cond) => (cond.googleId && u.googleId === cond.googleId) || (cond.email && u.email === cond.email)
@@ -41,9 +40,13 @@ const mockPrisma = vi.hoisted(() => {
         return Promise.resolve(null);
       }),
     },
+    memberProfile: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
     refreshToken: {
       create: vi.fn().mockResolvedValue({ id: 'rt-1' }),
     },
+    $transaction: vi.fn((operations) => Promise.all(operations)),
   };
 });
 
@@ -149,6 +152,41 @@ describe('Google OAuth Authentication Flow', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.hasCompletedRegistration).toBe(false);
+  });
+
+  it('restores a self-deleted Google account when the member signs in again', async () => {
+    mockPrisma._store.users.push({
+      id: 'deleted-google-1',
+      email: 'deletedgoogle@example.com',
+      fullName: 'Deleted Google Member',
+      googleId: 'google-sub-deleted',
+      role: 'MEMBER',
+      isActive: false,
+      isSuspended: false,
+      deletedAt: new Date(),
+      profile: {
+        id: 'prof-deleted',
+        matrimonyId: 'CM2026-100003',
+        profileStatus: 'APPROVED',
+        submittedAt: new Date(),
+        completionPercentage: 100,
+      },
+    });
+
+    mockVerifyGoogleIdToken.mockResolvedValue({
+      googleId: 'google-sub-deleted',
+      email: 'deletedgoogle@example.com',
+      fullName: 'Deleted Google Member',
+    });
+
+    const res = await request(app)
+      .post('/api/auth/google')
+      .send({ credential: 'valid_google_token' });
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma._store.users[0].isActive).toBe(true);
+    expect(mockPrisma._store.users[0].deletedAt).toBeNull();
+    expect(res.body.data.hasCompletedRegistration).toBe(true);
   });
 
   it('rejects invalid Google ID token with 401', async () => {

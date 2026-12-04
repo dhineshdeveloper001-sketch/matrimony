@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   Briefcase,
   Check,
@@ -33,11 +32,7 @@ function ProfileCard({
     interest.canSendInterest !== false;
 
   return (
-    <motion.article
-      whileHover={{ y: -2 }}
-      transition={{ duration: 0.18 }}
-      className="card-elegant overflow-hidden flex flex-col min-w-0 hover:border-violetPrimary/40 dark:hover:border-goldAccent/40"
-    >
+    <article className="card-elegant overflow-hidden flex flex-col min-w-0 transition-transform duration-200 hover:-translate-y-0.5 hover:border-violetPrimary/40 dark:hover:border-goldAccent/40">
       <div className="relative h-56 sm:h-64 bg-white/95 dark:bg-[#1C1427] overflow-hidden">
         {profile.photoUrl ? (
           <img
@@ -173,7 +168,7 @@ function ProfileCard({
           </div>
         )}
       </div>
-    </motion.article>
+    </article>
   );
 }
 

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -28,6 +29,11 @@ const app = express();
 
 // Trust Railway / reverse proxy headers for rate limiting & secure cookies
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// Compress JSON and text assets at the edge of the app. Static assets are also
+// compressed when the reverse proxy does not already do so.
+app.use(compression({ threshold: 1024 }));
 
 app.use(
   helmet({
@@ -63,6 +69,13 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
+// Private API responses must never be cached by shared proxies or browsers.
+// Individual public endpoints may override this with a short public policy.
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
 app.use(
   rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -83,8 +96,16 @@ app.use(
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser(env.cookieSecret));
 
-// Serve only public profile photos when Cloudinary is not configured
-app.use('/uploads/public', express.static(env.publicUploadDir));
+// Serve only public profile photos when Cloudinary is not configured.
+// Uploaded assets use unique names, so they can be cached aggressively.
+app.use(
+  '/uploads/public',
+  express.static(env.publicUploadDir, {
+    maxAge: '30d',
+    immutable: true,
+    etag: true,
+  })
+);
 
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -126,8 +147,28 @@ app.use('/api', biodataRoutes);
 const clientDistDir = path.resolve(__dirname, '../../client/dist');
 const clientIndexPath = path.join(clientDistDir, 'index.html');
 if (env.nodeEnv === 'production' && fs.existsSync(clientIndexPath)) {
-  app.use(express.static(clientDistDir));
+  // Vite emits content-hashed files under /assets. Cache them for a year.
+  app.use(
+    '/assets',
+    express.static(path.join(clientDistDir, 'assets'), {
+      maxAge: '1y',
+      immutable: true,
+      etag: true,
+      fallthrough: true,
+    })
+  );
+
+  // Other public files (images, icons) receive a shorter cache, while the SPA
+  // shell itself must be revalidated so deployments are picked up immediately.
+  app.use(
+    express.static(clientDistDir, {
+      index: false,
+      maxAge: '1h',
+      etag: true,
+    })
+  );
   app.get(/^(?!\/api(?:\/|$)|\/uploads(?:\/|$)).*/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(clientIndexPath);
   });
 }

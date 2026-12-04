@@ -232,11 +232,10 @@ function AppNavigation() {
       };
     }
     api
-      .get('/notifications')
+      .get('/notifications/unread-count')
       .then((res) => {
         if (!active) return;
-        const items = res.data?.data?.items || [];
-        setUnreadCount(items.filter((n) => !n.isRead).length);
+        setUnreadCount(Number(res.data?.data?.unreadCount) || 0);
       })
       .catch(() => {
         if (active) setUnreadCount(0);

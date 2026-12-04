@@ -25,6 +25,27 @@ function normalizePhone(phone) {
   return phone;
 }
 
+/**
+ * Self-service deletion is a soft deactivation. If the member later signs in
+ * with valid credentials, restore the account and its profile so paid members
+ * do not lose access permanently by accident.
+ */
+async function restoreSelfDeletedAccount(user) {
+  if (!user?.deletedAt) return user;
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: user.id },
+      data: { isActive: true, deletedAt: null },
+    }),
+    prisma.memberProfile.updateMany({
+      where: { userId: user.id },
+      data: { deletedAt: null, visibilityMode: 'MEMBERS_ONLY', lastActiveAt: now },
+    }),
+  ]);
+  return { ...user, isActive: true, deletedAt: null };
+}
+
 function setRefreshCookie(res, refreshToken) {
   res.cookie('refreshToken', refreshToken, {
     httpOnly: true,
@@ -54,11 +75,15 @@ export async function register(req, res, next) {
     const existingUser = await prisma.user.findFirst({
       where: {
         OR: [{ email }, { phone }],
-        deletedAt: null,
       },
     });
 
     if (existingUser) {
+      if (existingUser.deletedAt) {
+        throw new ConflictError(
+          'This email or mobile number belongs to a deactivated account. Sign in again to restore it, or contact the Church Administrator.'
+        );
+      }
       if (existingUser.email === email) {
         throw new ConflictError('An account with this email address already exists.');
       }
@@ -205,10 +230,9 @@ export async function login(req, res, next) {
     const normalizedPhone = normalizePhone(identifier);
     const normalizedEmail = identifier.toLowerCase();
 
-    const user = await prisma.user.findFirst({
+    let user = await prisma.user.findFirst({
       where: {
         OR: [{ email: normalizedEmail }, { phone: normalizedPhone }],
-        deletedAt: null,
       },
     });
 
@@ -227,6 +251,14 @@ export async function login(req, res, next) {
     const passwordMatches = await bcrypt.compare(password, user.passwordHash);
     if (!passwordMatches) {
       throw new UnauthorizedError('Invalid credentials.');
+    }
+
+    if (user.deletedAt) {
+      user = await restoreSelfDeletedAccount(user);
+    } else if (!user.isActive) {
+      throw new ForbiddenError(
+        'Your account has been deactivated. Please contact the Church Administrator.'
+      );
     }
 
     const accessToken = signAccessToken({ sub: user.id, role: user.role });
@@ -375,7 +407,9 @@ export async function forgotPassword(req, res, next) {
     const { email } = req.body;
     const user = await prisma.user.findUnique({ where: { email } });
 
-    if (user && !user.deletedAt) {
+    // Deactivated (self-deleted) accounts can still recover their password.
+    // Signing in afterwards restores the account and profile.
+    if (user) {
       await sendEmailOtp({
         userId: user.id,
         email,
@@ -481,7 +515,6 @@ export async function googleAuth(req, res, next) {
     let user = await prisma.user.findFirst({
       where: {
         OR: [{ googleId }, { email }],
-        deletedAt: null,
       },
       include: {
         profile: {
@@ -499,8 +532,16 @@ export async function googleAuth(req, res, next) {
     let isNewUser = false;
 
     if (user) {
-      if (user.isSuspended || !user.isActive) {
-        throw new ForbiddenError('Your account has been suspended or deactivated. Please contact the Church Administrator.');
+      if (user.isSuspended) {
+        throw new ForbiddenError('Your account has been suspended. Please contact the Church Administrator.');
+      }
+
+      if (user.deletedAt) {
+        user = await restoreSelfDeletedAccount(user);
+      } else if (!user.isActive) {
+        throw new ForbiddenError(
+          'Your account has been deactivated. Please contact the Church Administrator.'
+        );
       }
 
       if (user.googleId && user.googleId !== googleId) {

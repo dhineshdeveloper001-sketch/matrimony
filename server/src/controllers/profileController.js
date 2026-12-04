@@ -425,35 +425,43 @@ export async function getProfileById(req, res, next) {
       throw new ForbiddenError('This profile is not currently available.');
     }
 
-    // Check if viewer is blocked or has blocked this user
-    if (!isOwner && !isAdmin) {
-      const blocked = await prisma.blockedUser.findFirst({
-        where: {
-          OR: [
-            { blockerUserId: req.user.id, blockedUserId: profile.userId },
-            { blockerUserId: profile.userId, blockedUserId: req.user.id },
-          ],
-        },
-      });
-      if (blocked) {
-        throw new ForbiddenError('You cannot view this profile.');
-      }
-    }
-
     // Contact details are never included here. They are served only by the
     // dedicated contact endpoint after an accepted connection is verified.
     let viewerProfile = null;
     let interest = null;
     if (!isOwner && !isAdmin) {
-      viewerProfile = await prisma.memberProfile.findUnique({ where: { userId: req.user.id } });
+      // Run the independent safety and viewer lookups together.
+      const [blocked, viewer] = await Promise.all([
+        prisma.blockedUser.findFirst({
+          where: {
+            OR: [
+              { blockerUserId: req.user.id, blockedUserId: profile.userId },
+              { blockerUserId: profile.userId, blockedUserId: req.user.id },
+            ],
+          },
+          select: { id: true },
+        }),
+        prisma.memberProfile.findUnique({
+          where: { userId: req.user.id },
+          select: { id: true },
+        }),
+      ]);
+      if (blocked) {
+        throw new ForbiddenError('You cannot view this profile.');
+      }
+      viewerProfile = viewer;
       if (viewerProfile) {
         interest = await findInterestBetween(viewerProfile.id, profile.id);
       }
 
-      await prisma.memberProfile.update({
-        where: { id: profile.id },
-        data: { profileViews: { increment: 1 } },
-      });
+      // View counters are analytics, not part of the response. Do not make the
+      // member wait for this write.
+      void prisma.memberProfile
+        .update({
+          where: { id: profile.id },
+          data: { profileViews: { increment: 1 } },
+        })
+        .catch(() => {});
     }
 
     // Never expose private pastor contact or baptism private details to non-admin non-owners unless consented

@@ -6,6 +6,45 @@ import { parseOptionalInt, parsePositiveInt } from '../utils/query.js';
 import { ValidationError } from '../utils/errors.js';
 import { buildInterestState } from '../services/interestService.js';
 
+const FEATURED_CACHE_TTL_MS = 30_000;
+const featuredCache = { expiresAt: 0, data: null };
+
+// Only the fields used by the public profile card are fetched. This avoids
+// transferring private/irrelevant columns and keeps the JSON payload small.
+const PUBLIC_CARD_SELECT = {
+  id: true,
+  matrimonyId: true,
+  displayName: true,
+  gender: true,
+  dateOfBirth: true,
+  heightCm: true,
+  maritalStatus: true,
+  currentLocation: true,
+  district: true,
+  state: true,
+  country: true,
+  aboutMe: true,
+  isPastorVerified: true,
+  isIdVerified: true,
+  isChurchVerified: true,
+  lastActiveAt: true,
+  educationDetails: { select: { highestEducation: true, degree: true } },
+  careerDetails: { select: { profession: true } },
+  spiritualDetails: {
+    select: {
+      denominationName: true,
+      churchName: true,
+      churchAttendance: true,
+      willingForPrayer: true,
+    },
+  },
+  photos: {
+    where: { isApproved: true },
+    orderBy: [{ isPrimary: 'desc' }],
+    select: { url: true, isPrimary: true },
+  },
+};
+
 function formatPublicCard(profile, interest = null, viewerProfileId = null) {
   const primaryPhoto = profile.photos?.find((p) => p.isPrimary) || profile.photos?.[0];
   return {
@@ -34,21 +73,34 @@ function formatPublicCard(profile, interest = null, viewerProfileId = null) {
   };
 }
 
-async function getInterestMap(viewerUserId, profileIds) {
-  const myProfile = await prisma.memberProfile.findUnique({
-    where: { userId: viewerUserId },
-    select: { id: true },
-  });
-  if (!myProfile || !profileIds.length) {
-    return { myProfileId: myProfile?.id || null, map: new Map() };
+async function getInterestMap(viewerUserId, profileIds, knownViewerProfileId = null) {
+  let myProfileId = knownViewerProfileId;
+  if (!myProfileId) {
+    const myProfile = await prisma.memberProfile.findUnique({
+      where: { userId: viewerUserId },
+      select: { id: true },
+    });
+    myProfileId = myProfile?.id || null;
+  }
+  if (!myProfileId || !profileIds.length) {
+    return { myProfileId, map: new Map() };
   }
 
   const interests = await prisma.interest.findMany({
     where: {
       OR: [
-        { senderProfileId: myProfile.id, receiverProfileId: { in: profileIds } },
-        { receiverProfileId: myProfile.id, senderProfileId: { in: profileIds } },
+        { senderProfileId: myProfileId, receiverProfileId: { in: profileIds } },
+        { receiverProfileId: myProfileId, senderProfileId: { in: profileIds } },
       ],
+    },
+    select: {
+      id: true,
+      senderProfileId: true,
+      receiverProfileId: true,
+      status: true,
+      createdAt: true,
+      respondedAt: true,
+      updatedAt: true,
     },
     orderBy: { createdAt: 'desc' },
   });
@@ -56,16 +108,22 @@ async function getInterestMap(viewerUserId, profileIds) {
   const map = new Map();
   for (const interest of interests) {
     const otherId =
-      interest.senderProfileId === myProfile.id
+      interest.senderProfileId === myProfileId
         ? interest.receiverProfileId
         : interest.senderProfileId;
     if (!map.has(otherId)) map.set(otherId, interest);
   }
-  return { myProfileId: myProfile.id, map };
+  return { myProfileId, map };
 }
 
 export async function getFeaturedProfiles(req, res, next) {
   try {
+    const now = Date.now();
+    if (featuredCache.data && featuredCache.expiresAt > now) {
+      res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+      return res.json({ success: true, data: featuredCache.data });
+    }
+
     const profiles = await prisma.memberProfile.findMany({
       where: {
         profileStatus: 'APPROVED',
@@ -87,18 +145,14 @@ export async function getFeaturedProfiles(req, res, next) {
       },
       take: 6,
       orderBy: { verifiedAt: 'desc' },
-      include: {
-        educationDetails: true,
-        careerDetails: true,
-        spiritualDetails: { select: { denominationName: true, churchName: true } },
-        photos: { where: { isApproved: true }, orderBy: [{ isPrimary: 'desc' }] },
-      },
+      select: PUBLIC_CARD_SELECT,
     });
 
-    return res.json({
-      success: true,
-      data: profiles.map(formatPublicCard),
-    });
+    const data = profiles.map(formatPublicCard);
+    featuredCache.data = data;
+    featuredCache.expiresAt = now + FEATURED_CACHE_TTL_MS;
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
+    return res.json({ success: true, data });
   } catch (err) {
     return next(err);
   }
@@ -158,6 +212,7 @@ export async function searchProfiles(req, res, next) {
       where: {
         OR: [{ blockerUserId: req.user.id }, { blockedUserId: req.user.id }],
       },
+      select: { blockerUserId: true, blockedUserId: true },
     });
     const excludedUserIds = [
       req.user.id,
@@ -240,25 +295,25 @@ export async function searchProfiles(req, res, next) {
     if (sortBy === 'age') orderBy = { dateOfBirth: 'desc' };
     if (sortBy === 'education') orderBy = { educationDetails: { highestEducation: 'asc' } };
 
-    const [items, total] = await Promise.all([
+    const [items, total, viewerProfile] = await Promise.all([
       prisma.memberProfile.findMany({
         where,
         skip,
         take: limit,
         orderBy,
-        include: {
-          educationDetails: true,
-          careerDetails: true,
-          spiritualDetails: { select: { denominationName: true, churchName: true } },
-          photos: { where: { isApproved: true }, orderBy: [{ isPrimary: 'desc' }] },
-        },
+        select: PUBLIC_CARD_SELECT,
       }),
       prisma.memberProfile.count({ where }),
+      prisma.memberProfile.findUnique({
+        where: { userId: req.user.id },
+        select: { id: true },
+      }),
     ]);
 
     const { myProfileId, map: interestMap } = await getInterestMap(
       req.user.id,
-      items.map((item) => item.id)
+      items.map((item) => item.id),
+      viewerProfile?.id
     );
 
     return res.json({
@@ -279,7 +334,11 @@ export async function getRecommendations(req, res, next) {
   try {
     const myProfile = await prisma.memberProfile.findUnique({
       where: { userId: req.user.id },
-      include: { partnerPreferences: true, spiritualDetails: true },
+      select: {
+        id: true,
+        gender: true,
+        partnerPreferences: true,
+      },
     });
 
     if (!myProfile) {
@@ -288,6 +347,7 @@ export async function getRecommendations(req, res, next) {
 
     const weightsSetting = await prisma.systemSetting.findUnique({
       where: { key: 'matching_weights' },
+      select: { value: true },
     });
     const weights = weightsSetting?.value || DEFAULT_MATCHING_WEIGHTS;
 
@@ -298,6 +358,7 @@ export async function getRecommendations(req, res, next) {
       where: {
         OR: [{ blockerUserId: req.user.id }, { blockedUserId: req.user.id }],
       },
+      select: { blockerUserId: true, blockedUserId: true },
     });
     const excludedUserIds = [
       req.user.id,
@@ -326,24 +387,13 @@ export async function getRecommendations(req, res, next) {
         },
       },
       take: 40,
-      include: {
-        educationDetails: true,
-        careerDetails: true,
-        spiritualDetails: {
-          select: {
-            denominationName: true,
-            churchName: true,
-            churchAttendance: true,
-            willingForPrayer: true,
-          },
-        },
-        photos: { where: { isApproved: true }, orderBy: [{ isPrimary: 'desc' }] },
-      },
+      select: PUBLIC_CARD_SELECT,
     });
 
     const { map: interestMap } = await getInterestMap(
       req.user.id,
-      candidates.map((candidate) => candidate.id)
+      candidates.map((candidate) => candidate.id),
+      myProfile.id
     );
 
     const scored = candidates
